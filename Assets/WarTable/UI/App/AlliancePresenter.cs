@@ -82,7 +82,7 @@ namespace WarTable.UI
             _screen.SetTab(tab);
             VisibleList.Tick(); // the screen could have been rotated on the other tab
             if (tab != AllianceTab.Chat) return;
-            _screen._chat.Rebind(); // cards are not updated while the chat is hidden
+            _screen._chat.Rebind(); // rows are not filled while the chat is hidden
             _screen._chat.ScrollToEnd();
             ShowUnread();
         }
@@ -163,12 +163,12 @@ namespace WarTable.UI
 
         private void OnChatChanged()
         {
-            // don't pull the player down if they scrolled up to read
-            var follow = _screen._chat.IsAtEnd;
             _screen.SetFailedCount(_client.FailedChatCount);
-            _screen._chat.SetCount(_client.Chat.Count);
-            if (follow) _screen._chat.ScrollToEnd();
             ShowUnread();
+            // don't pull the player down if they scrolled up to read
+            var follow = IsChatVisible && _screen._chat.IsAtEnd;
+            _screen._chat.SetCount(_client.Chat.Count, IsChatVisible);
+            if (follow) _screen._chat.ScrollToEnd();
         }
 
         private void OnChatFailed()

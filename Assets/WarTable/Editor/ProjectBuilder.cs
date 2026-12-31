@@ -1,5 +1,4 @@
 using System.IO;
-using TMPro;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
@@ -16,7 +15,6 @@ namespace WarTable.EditorTools
     {
         private const string Generated = "Assets/WarTable/Generated";
         private const string ScenePath = "Assets/WarTable/Scenes/WarTable.unity";
-        private const string TmpEssentials = "Packages/com.unity.ugui/Package Resources/TMP Essential Resources.unitypackage";
 
         [MenuItem("War Table/Build Project", priority = 0)]
         public static void Build()
@@ -28,27 +26,7 @@ namespace WarTable.EditorTools
             }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
 
-            if (Resources.Load<TMP_Settings>("TMP Settings") != null)
-            {
-                BuildAll();
-                return;
-            }
-
-            // No default font until TMP Essentials are imported, and the import is async.
-            var package = Path.GetFullPath(TmpEssentials);
-            if (!File.Exists(package))
-            {
-                Debug.LogError("Run Window / TextMeshPro / Import TMP Essential Resources, then build the project again.");
-                return;
-            }
-            AssetDatabase.importPackageCompleted += ContinueAfterImport;
-            AssetDatabase.ImportPackage(package, false);
-        }
-
-        private static void ContinueAfterImport(string packageName)
-        {
-            AssetDatabase.importPackageCompleted -= ContinueAfterImport;
-            EditorApplication.delayCall += BuildAll;
+            BuildAll();
         }
 
         private static void BuildAll()
@@ -97,7 +75,10 @@ namespace WarTable.EditorTools
             var camera = new GameObject("Camera", typeof(Camera)).GetComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = theme.Track;
-            camera.cullingMask = 0; // everything is on an overlay canvas
+            // everything is on an overlay canvas, the camera only clears the screen
+            camera.cullingMask = 0;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
             camera.gameObject.tag = "MainCamera";
 
             var events = new GameObject("EventSystem", typeof(EventSystem));
@@ -179,6 +160,9 @@ namespace WarTable.EditorTools
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.wartable.demo");
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         }
 
         private static T LoadOrCreate<T>(string path) where T : ScriptableObject

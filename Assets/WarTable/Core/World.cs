@@ -108,10 +108,12 @@ namespace WarTable.Core
     {
         public const float DefaultSize = 128f;
         public const int DefaultSeed = 7;
+        public const int DefaultNodeCount = 520;
+        public const int LargeNodeCount = 5000;
 
-        private const float MinSpacing = 2.6f;
+        private const float MaxSpacing = 2.6f;
 
-        public static WorldData Generate(int seed = DefaultSeed, int nodeCount = 520, float size = DefaultSize)
+        public static WorldData Generate(int seed = DefaultSeed, int nodeCount = DefaultNodeCount, float size = DefaultSize)
         {
             var random = new Random(seed);
             var home = new Float2(size / 2, size / 2);
@@ -120,6 +122,10 @@ namespace WarTable.Core
                 new MapNode(0, NodeKind.Stronghold, NodeOwner.Player, home, 9, default, default)
             };
 
+            var spacing = Math.Min(MaxSpacing, 0.6f * size / (float)Math.Sqrt(nodeCount));
+            var taken = new SpacingGrid(size, spacing);
+            taken.TryAdd(home);
+
             // limited attempts, a crowded map just gets fewer nodes
             for (var attempt = 0; attempt < nodeCount * 30 && nodes.Count < nodeCount; attempt++)
             {
@@ -127,20 +133,44 @@ namespace WarTable.Core
                     3 + (float)random.NextDouble() * (size - 6),
                     3 + (float)random.NextDouble() * (size - 6));
                 if (TerrainField.Height(position.X, position.Y, seed) < TerrainField.SeaLevel + 0.02f) continue;
-                if (!IsFree(nodes, position)) continue;
+                if (!taken.TryAdd(position)) continue;
                 nodes.Add(CreateNode(nodes.Count, position, Float2.Distance(position, home) / (size / 2), random));
             }
 
             return new WorldData(size, 0, nodes.ToArray());
         }
 
-        private static bool IsFree(List<MapNode> nodes, Float2 position)
+        /// <summary>Keeps points apart. Compares a new point only with the ones in the cells around it.</summary>
+        private sealed class SpacingGrid
         {
-            for (var i = 0; i < nodes.Count; i++)
+            private readonly float _spacing;
+            private readonly List<Float2>[,] _cells;
+
+            public SpacingGrid(float size, float spacing)
             {
-                if (Float2.Distance(nodes[i].Position, position) < MinSpacing) return false;
+                _spacing = spacing;
+                var side = (int)(size / spacing) + 1;
+                _cells = new List<Float2>[side, side];
             }
-            return true;
+
+            public bool TryAdd(Float2 point)
+            {
+                var cellX = (int)(point.X / _spacing);
+                var cellY = (int)(point.Y / _spacing);
+                for (var x = Math.Max(0, cellX - 1); x <= Math.Min(_cells.GetLength(0) - 1, cellX + 1); x++)
+                {
+                    for (var y = Math.Max(0, cellY - 1); y <= Math.Min(_cells.GetLength(1) - 1, cellY + 1); y++)
+                    {
+                        if (_cells[x, y] == null) continue;
+                        foreach (var other in _cells[x, y])
+                        {
+                            if (Float2.Distance(other, point) < _spacing) return false;
+                        }
+                    }
+                }
+                (_cells[cellX, cellY] ??= new List<Float2>()).Add(point);
+                return true;
+            }
         }
 
         private static MapNode CreateNode(int id, Float2 position, float remoteness, Random random)

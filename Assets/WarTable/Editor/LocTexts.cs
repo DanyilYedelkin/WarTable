@@ -99,6 +99,14 @@ namespace WarTable.EditorTools
             Entry("net.disconnect", "Disconnect"),
             Entry("net.latency", "Latency"),
             Entry("net.loss", "Packet loss"),
+            Entry("net.performance", "Performance"),
+            Entry("net.largemap", "5,000 points"),
+            Entry("net.restart", "Restarts the game"),
+            Entry("perf.fps", "FPS"),
+            Entry("perf.worst", "Worst, ms"),
+            Entry("perf.garbage", "GC, B"),
+            Entry("perf.setpass", "SetPass"),
+            Entry("perf.memory", "Memory, MB"),
             Entry("net.ms", "{0} ms"),
             Entry("net.percent", "{0}%")
         };

@@ -20,6 +20,7 @@ namespace WarTable.UI
         [SerializeField] internal BadgeView _allianceBadge;
         [SerializeField] internal Button _netLabButton;
         [SerializeField] internal NetLabPanel _netLab;
+        [SerializeField] internal PerformancePanel _performance;
         [SerializeField] internal ToastView _toast;
     }
 }

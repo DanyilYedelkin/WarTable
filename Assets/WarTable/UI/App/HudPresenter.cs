@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using WarTable.Core;
 
 namespace WarTable.UI
@@ -22,6 +23,7 @@ namespace WarTable.UI
 
             view._netLab.Bind(network);
             view._netLab.gameObject.SetActive(false);
+            BindDemoSwitches();
             view._netLabButton.onClick.AddListener(ToggleNetLab);
             view._homeButton.onClick.AddListener(() => viewport.FocusOn(client.Nodes[client.HomeId].Position, MapPresenter.CloseZoom));
             view._zoomInButton.onClick.AddListener(() => viewport.FocusOn(viewport.Center, viewport.Zoom * 1.5f));
@@ -45,6 +47,7 @@ namespace WarTable.UI
         {
             foreach (var slot in _view._slots) slot.Tick(now);
             _view._toast.Tick(deltaTime, isCovered);
+            _view._performance.Tick();
         }
 
         private void Refresh()
@@ -97,6 +100,24 @@ namespace WarTable.UI
                 ? slot.March.PositionAt(Time.unscaledTimeAsDouble)
                 : _client.Nodes[slot.TargetId].Position;
             _viewport.FocusOn(position, MapPresenter.CloseZoom);
+        }
+
+        private void BindDemoSwitches()
+        {
+            _view._performance.gameObject.SetActive(DemoSettings.ShowsPerformance);
+            _view._netLab._performance.SetIsOnWithoutNotify(DemoSettings.ShowsPerformance);
+            _view._netLab._performance.onValueChanged.AddListener(value =>
+            {
+                DemoSettings.ShowsPerformance = value;
+                _view._performance.gameObject.SetActive(value);
+            });
+
+            _view._netLab._largeMap.SetIsOnWithoutNotify(DemoSettings.HasLargeMap);
+            _view._netLab._largeMap.onValueChanged.AddListener(value =>
+            {
+                DemoSettings.HasLargeMap = value;
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            });
         }
 
         private void ToggleNetLab()

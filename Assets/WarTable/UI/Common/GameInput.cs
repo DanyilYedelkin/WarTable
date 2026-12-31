@@ -15,6 +15,8 @@ namespace WarTable.UI
         public static Vector2 MapPan { get; private set; }
         public static float MapZoom { get; private set; }
         public static int PageStep { get; private set; }
+        /// <summary>Seconds since the last touch, click, key or stick movement.</summary>
+        public static float IdleTime { get; private set; }
 
         /// <summary>The default UI actions navigate with both sticks, but here the right one moves the map.</summary>
         public static void ReserveRightStick()
@@ -43,6 +45,7 @@ namespace WarTable.UI
             PageStep = 0;
             bool navigated;
             bool pointed;
+            bool held;
 
 #if ENABLE_INPUT_SYSTEM
             var keyboard = Keyboard.current;
@@ -55,6 +58,8 @@ namespace WarTable.UI
                 keyboard.leftArrowKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame);
             pointed = mouse != null && mouse.delta.ReadValue().sqrMagnitude > 4f ||
                 touch != null && touch.primaryTouch.press.wasPressedThisFrame;
+            held = touch != null && touch.primaryTouch.press.isPressed || keyboard != null && keyboard.anyKey.isPressed ||
+                mouse != null && (mouse.press.isPressed || mouse.scroll.ReadValue().sqrMagnitude > 0);
 
             if (keyboard != null)
             {
@@ -70,6 +75,7 @@ namespace WarTable.UI
                 MapZoom = gamepad.rightTrigger.ReadValue() - gamepad.leftTrigger.ReadValue();
                 navigated |= gamepad.leftStick.ReadValue().sqrMagnitude > 0.25f || MapPan.sqrMagnitude > 0.05f ||
                     gamepad.dpad.ReadValue().sqrMagnitude > 0.25f || gamepad.buttonSouth.wasPressedThisFrame;
+                held |= MapZoom != 0;
             }
 #else
             BackPressed = Input.GetKeyDown(KeyCode.Escape);
@@ -78,9 +84,13 @@ namespace WarTable.UI
             navigated = Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow) ||
                 Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow);
             pointed = Input.GetMouseButtonDown(0) || Input.touchCount > 0;
+            held = Input.anyKey || Input.mouseScrollDelta != Vector2.zero;
 #endif
             if (navigated) IsNavigating = true;
             else if (pointed) IsNavigating = false;
+
+            var isIdle = !navigated && !pointed && !held && !BackPressed && !MapSelectPressed;
+            IdleTime = isIdle ? IdleTime + Time.unscaledDeltaTime : 0;
         }
     }
 }

@@ -24,6 +24,13 @@ namespace WarTable.Tests
         public void Compact(long value, string expected) =>
             Assert.That(_text.Clear().AppendCompact(value).ToString(), Is.EqualTo(expected));
 
+        [TestCase(0, "0.0")]
+        [TestCase(16.68, "16.7")]
+        [TestCase(1234.96, "1,235.0")]
+        [TestCase(-0.31, "-0.3")]
+        public void Decimal(double value, string expected) =>
+            Assert.That(_text.Clear().AppendDecimal(value).ToString(), Is.EqualTo(expected));
+
         [TestCase(0, "0:00")]
         [TestCase(0.2, "0:01")]
         [TestCase(59.5, "1:00")]

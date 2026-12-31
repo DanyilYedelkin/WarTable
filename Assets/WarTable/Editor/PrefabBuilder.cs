@@ -124,6 +124,7 @@ namespace WarTable.EditorTools
             view._allianceButton.Rect().At(0, 0, Edge + 272, Edge, ButtonSize, ButtonSize);
             view._allianceBadge = Badge(view._allianceButton.transform);
             view._toast = Toast(safe);
+            view._performance = Performance(safe);
             return Save(view);
         }
 
@@ -562,36 +563,78 @@ namespace WarTable.EditorTools
 
         private NetLabPanel NetLab(Transform parent)
         {
-            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, Edge + 136, 640, 440);
+            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, Edge + 136, 860, 440);
             _kit.Panel(root, "Panel");
             var view = root.gameObject.AddComponent<NetLabPanel>();
             _kit.Label(root, "net.title", 38, Theme.Text, TextAlignmentOptions.Left, true).rectTransform.Top(28, 28, 20, 52);
 
-            _kit.Label(root, "net.disconnect", 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(28, 150, 84, 100);
-            view._offline = _kit.Toggle(root, "Offline");
-            view._offline.Rect().At(1, 1, -28, -84, 100, 100);
-
-            view._latencyValue = LabSlider(root, "net.latency", 196, 1500, out view._latency);
-            view._lossValue = LabSlider(root, "net.loss", 312, 60, out view._loss);
+            var network = UiKit.Node(root, "Network").Fill(28, 0, 440, 84);
+            view._offline = LabToggle(network, "Offline", "net.disconnect", 0);
+            view._latencyValue = LabSlider(network, "net.latency", 112, 1500, out view._latency);
+            view._lossValue = LabSlider(network, "net.loss", 228, 60, out view._loss);
+            var demo = UiKit.Node(root, "Demo").Fill(460, 0, 28, 84);
+            view._performance = LabToggle(demo, "Performance", "net.performance", 0);
+            view._largeMap = LabToggle(demo, "LargeMap", "net.largemap", 112);
+            _kit.Label(demo, "net.restart", 28, Theme.TextMuted, TextAlignmentOptions.TopLeft).rectTransform.Top(0, 0, 220, 40);
             return view;
+        }
+
+        private Toggle LabToggle(Transform parent, string name, string key, float top)
+        {
+            _kit.Label(parent, key, 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(0, 112, top, 100);
+            var toggle = _kit.Toggle(parent, name);
+            toggle.Rect().At(1, 1, 0, -top, 100, 100);
+            return toggle;
         }
 
         private TMP_Text LabSlider(Transform parent, string key, float top, float max, out Slider slider)
         {
-            _kit.Label(parent, key, 30, Theme.TextMuted, TextAlignmentOptions.Left).rectTransform.Top(28, 200, top, 40);
+            _kit.Label(parent, key, 30, Theme.TextMuted, TextAlignmentOptions.Left).rectTransform.Top(0, 180, top, 40);
             var value = _kit.Text(parent, "Value", 30, Theme.Text, TextAlignmentOptions.Right, true);
-            value.rectTransform.At(1, 1, -28, -top, 180, 40);
+            value.rectTransform.At(1, 1, 0, -top, 180, 40);
             slider = _kit.Slider(parent, "Slider", 0, max);
-            slider.Rect().Top(28, 28, top + 24, 100);
+            slider.Rect().Top(0, 0, top + 24, 100);
             return value;
+        }
+
+        private PerformancePanel Performance(Transform parent)
+        {
+            var panel = _kit.Image(parent, "Performance", "panel", Theme.Track);
+            Place(panel.rectTransform,
+                portrait: Placement(0, 1, 1, 1, 0.5f, 1, 0, -Edge, -Edge * 2, 84),
+                landscape: Placement(0, 1, 0, 1, 0, 1, Edge, -Edge, 980, 84));
+            SortAbove(panel.rectTransform, 39);
+
+            var view = panel.gameObject.AddComponent<PerformancePanel>();
+            view._fps = Counter(panel.transform, 0, "perf.fps");
+            view._frame = Counter(panel.transform, 1, "perf.worst");
+            view._garbage = Counter(panel.transform, 2, "perf.garbage");
+            view._setPass = Counter(panel.transform, 3, "perf.setpass");
+            view._memory = Counter(panel.transform, 4, "perf.memory");
+            panel.gameObject.SetActive(false);
+            return view;
+        }
+
+        private TMP_Text Counter(Transform parent, int column, string key)
+        {
+            var cell = UiKit.Node(parent, "Counter" + column).Column(column, 5, 8);
+            _kit.Label(cell, key, 24, Theme.TextMuted, TextAlignmentOptions.Center).rectTransform.Top(0, 0, 6, 30);
+            var value = _kit.Text(cell, "Value", 34, Theme.Text, TextAlignmentOptions.Center, true);
+            value.rectTransform.Bottom(0, 0, 4, 44);
+            return value;
+        }
+
+        private static void SortAbove(RectTransform rect, int order)
+        {
+            var canvas = rect.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = order;
         }
 
         private ToastView Toast(Transform parent)
         {
             var root = UiKit.Node(parent, "Toast").Fill();
-            var canvas = root.gameObject.AddComponent<Canvas>(); // above modal screens
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = 40;
+            SortAbove(root, 40);
 
             var view = root.gameObject.AddComponent<ToastView>();
             view._group = Group(root.gameObject);
@@ -650,9 +693,7 @@ namespace WarTable.EditorTools
         private static RectTransform ScreenRoot(string name, int order)
         {
             var root = UiKit.Node(null, name).Fill();
-            var canvas = root.gameObject.AddComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = order;
+            SortAbove(root, order);
             root.gameObject.AddComponent<GraphicRaycaster>();
             return root;
         }

@@ -35,8 +35,8 @@ namespace WarTable.UI
             SetCount(count);
         }
 
-        /// <summary>Also rebinds all visible rows.</summary>
-        public void SetCount(int count)
+        /// <param name="isVisible">A hidden list only prepares the rows and must be rebound when it is shown.</param>
+        public void SetCount(int count, bool isVisible = true)
         {
             _viewSize = ViewSize;
             _window.Resize(count, _viewSize.y, _heightOf);
@@ -52,7 +52,7 @@ namespace WarTable.UI
                 row.Index = -1;
                 row.gameObject.SetActive(false);
             }
-            Refresh();
+            if (isVisible) Refresh();
         }
 
         public void Rebind() => SetCount(_window.Count);
