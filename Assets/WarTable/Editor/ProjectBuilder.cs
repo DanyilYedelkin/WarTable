@@ -159,6 +159,7 @@ namespace WarTable.EditorTools
             theme.NodeIcons = Icons(art, "farm", "wood", "stone", "gold", "camp", "stronghold");
             theme.TroopIcons = Icons(art, "infantry", "archer", "cavalry", "siege");
             theme.ResourceIcons = Icons(art, "farm", "wood", "stone", "gold");
+            theme.RallyIcon = art.Icon("alliance");
             EditorUtility.SetDirty(theme);
         }
 

@@ -37,6 +37,8 @@ MonoBehaviour:
     Text: Siege
   - Key: owner.player
     Text: Under your control
+  - Key: owner.ally
+    Text: Held by the alliance
   - Key: owner.enemy
     Text: Hostile, {0} tiles away
   - Key: owner.neutral
@@ -49,6 +51,8 @@ MonoBehaviour:
     Text: Send army
   - Key: target.yours
     Text: Already yours
+  - Key: target.allied
+    Text: Held by the alliance
   - Key: target.notroops
     Text: No troops at home
   - Key: dispatch.title
@@ -81,20 +85,94 @@ MonoBehaviour:
     Text: Defeat
   - Key: report.ours
     Text: Your army
+  - Key: report.alliance
+    Text: Alliance army
   - Key: report.theirs
     Text: Garrison
   - Key: report.loot
     Text: Loot carried home
+  - Key: report.share
+    Text: 'Your losses: {0} of {1}. Your loot'
   - Key: report.page
     Text: '{0} / {1}'
   - Key: report.show
     Text: Show on map
+  - Key: alliance.ranking
+    Text: Ranking
+  - Key: alliance.chat
+    Text: Chat
+  - Key: alliance.you
+    Text: You
+  - Key: alliance.member
+    Text: Member
+  - Key: alliance.officer
+    Text: Officer
+  - Key: alliance.leader
+    Text: Leader
+  - Key: alliance.rank
+    Text: Rank {0} of {1}
+  - Key: alliance.top
+    Text: Top
+  - Key: alliance.findme
+    Text: Find me
+  - Key: chat.placeholder
+    Text: Message
+  - Key: chat.send
+    Text: Send
+  - Key: chat.sending
+    Text: Sending...
+  - Key: chat.failed
+    Text: Not delivered
+  - Key: chat.retry
+    Text: 'Not delivered: {0}. Try again'
+  - Key: rally.title
+    Text: 'Rally: {0}'
+  - Key: rally.jointitle
+    Text: 'Join: {0}'
+  - Key: rally.start
+    Text: Rally
+  - Key: rally.join
+    Text: Join rally
+  - Key: rally.leave
+    Text: Leave rally
+  - Key: rally.cancel
+    Text: Cancel rally
+  - Key: rally.members
+    Text: 'Members: {0}'
+  - Key: rally.pending
+    Text: Sending...
+  - Key: rally.gathering
+    Text: Leaves in
+  - Key: rally.marching
+    Text: Arrives in
+  - Key: rally.onway
+    Text: On the way
+  - Key: rally.won
+    Text: Victory
+  - Key: rally.lost
+    Text: Defeat
+  - Key: rally.cancelled
+    Text: Cancelled by the leader
+  - Key: rally.taken
+    Text: Target already taken
+  - Key: rally.over
+    Text: This rally is over
+  - Key: toast.rally
+    Text: '{0} calls a rally: {1}'
+  - Key: toast.rallycancelled
+    Text: The rally was cancelled. Your troops are home
+  - Key: toast.rallytaken
+    Text: '{0} was already taken. The rally is over'
+  - Key: toast.allyvictory
+    Text: Victory! The alliance took {0}
   - Key: toast.victory
     Text: Victory! {0} is yours
   - Key: toast.defeat
     Text: Defeat at {0}
   - Key: toast.noreports
     Text: No battle reports yet
+  - Key: toast.chatfailed
+    Text: A chat message was not delivered
   - Key: error.empty
     Text: Choose at least one unit
   - Key: error.troops
@@ -104,7 +182,11 @@ MonoBehaviour:
   - Key: error.target
     Text: This target is not available
   - Key: error.timeout
-    Text: The server did not answer. The army stayed home
+    Text: The server did not answer. The order was cancelled
+  - Key: error.late
+    Text: Too late, the rally is closed
+  - Key: error.inprogress
+    Text: Still sending the previous order
   - Key: net.offline
     Text: No connection
   - Key: net.syncing

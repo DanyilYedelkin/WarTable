@@ -18,7 +18,9 @@ namespace WarTable.UI
             {
                 if (march.Army[(TroopType)i] > march.Army[leader]) leader = (TroopType)i;
             }
-            _icon.sprite = _theme.TroopIcons[(int)leader];
+            var isRally = march.Phase == MarchPhase.Rally;
+            _icon.sprite = isRally ? _theme.RallyIcon : _theme.TroopIcons[(int)leader];
+            transform.localScale = Vector3.one * (isRally ? 1.4f : 1f);
             _plate.color = _theme.MarchColor(march.Phase);
             _group.alpha = march.Phase == MarchPhase.Pending ? 0.5f : 1f;
         }

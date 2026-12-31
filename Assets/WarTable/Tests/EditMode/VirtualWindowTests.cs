@@ -101,6 +101,33 @@ namespace WarTable.Tests
             Assert.That((window.First, window.End), Is.EqualTo((20 - 10 - Margin, 20)));
         }
 
+        [Test]
+        public void DifferentHeights_CoverTheViewAtAnyOffset()
+        {
+            var heights = new Random(5);
+            var rows = new float[500];
+            for (var i = 0; i < rows.Length; i++) rows[i] = heights.Next(96, 300);
+            var window = new VirtualWindow(96, Margin);
+            window.Resize(rows.Length, 960, i => rows[i]);
+
+            for (var i = 0; i < rows.Length; i++) Assert.That(window.HeightOf(i), Is.EqualTo(rows[i]));
+            for (var offset = 0f; offset <= window.MaxOffset; offset += 37.5f)
+            {
+                window.ScrollTo(offset);
+                Assert.That(window.TopOf(window.First), Is.LessThanOrEqualTo(offset));
+                Assert.That(window.TopOf(window.End), Is.GreaterThanOrEqualTo(Math.Min(offset + 960, window.ContentHeight)));
+                Assert.That(window.End - window.First, Is.LessThanOrEqualTo(window.Capacity));
+            }
+        }
+
+        [Test]
+        public void TooSmallHeight_IsRaisedToTheMinimum()
+        {
+            var window = new VirtualWindow(96, Margin);
+            window.Resize(3, 960, _ => 10);
+            Assert.That(window.ContentHeight, Is.EqualTo(288));
+        }
+
         private static VirtualWindow Create(int count, float viewHeight)
         {
             var window = new VirtualWindow(96, Margin);

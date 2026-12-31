@@ -31,7 +31,7 @@ namespace WarTable.UI
 
             client.PlayerChanged += Refresh;
             client.StatusChanged += ShowStatus;
-            client.DispatchFailed += error => view._toast.Show(Loc.Error(error), theme.Enemy);
+            client.OrderFailed += error => view._toast.Show(Loc.Error(error), theme.Enemy);
             client.ReportReceived += OnReport;
 
             Refresh();
@@ -41,20 +41,24 @@ namespace WarTable.UI
 
         public event Action ReportsRequested;
 
-        public void Tick(double now, float deltaTime)
+        public void Tick(double now, float deltaTime, bool isCovered)
         {
             foreach (var slot in _view._slots) slot.Tick(now);
-            _view._toast.Tick(deltaTime);
+            _view._toast.Tick(deltaTime, isCovered);
         }
 
         private void Refresh()
         {
             for (var i = 0; i < _view._resources.Length; i++) _view._resources[i].Set(_client.Resources[(ResourceType)i]);
-            for (var i = 0; i < _view._slots.Length; i++)
+            var used = 0;
+            for (var i = 0; i < _client.Marches.Count && used < _view._slots.Length; i++)
+                _view._slots[used++].SetMarch(_client.Marches[i], _client.Nodes[_client.Marches[i].TargetId]);
+            for (var i = 0; i < _client.Rallies.Count && used < _view._slots.Length; i++)
             {
-                if (i < _client.Marches.Count) _view._slots[i].SetMarch(_client.Marches[i], _client.Nodes[_client.Marches[i].TargetId]);
-                else _view._slots[i].Clear();
+                var rally = _client.Rallies[i];
+                if (rally.IsActive && rally.HasPlayer) _view._slots[used++].SetRally(rally, _client.Nodes[rally.TargetId]);
             }
+            while (used < _view._slots.Length) _view._slots[used++].Clear();
         }
 
         private void ShowStatus(ConnectionStatus status)
@@ -68,8 +72,9 @@ namespace WarTable.UI
         {
             _unread++;
             ShowUnread();
-            var key = report.Victory ? "toast.victory" : "toast.defeat";
-            _view._toast.Show(Loc.Format(key, Loc.NodeTitle(_client.Nodes[report.NodeId])), report.Victory ? _theme.Player : _theme.Enemy);
+            var node = _client.Nodes[report.NodeId];
+            var key = !report.Victory ? "toast.defeat" : node.Owner == NodeOwner.Ally ? "toast.allyvictory" : "toast.victory";
+            _view._toast.Show(Loc.Format(key, Loc.NodeTitle(node)), report.Victory ? _theme.Player : _theme.Enemy);
         }
 
         private void OpenReports()
@@ -86,9 +91,12 @@ namespace WarTable.UI
 
         private void ShowUnread() => _view._reportsBadge.Set(_unread);
 
-        private void FollowMarch(March march)
+        private void FollowMarch(MarchSlotView slot)
         {
-            if (march != null) _viewport.FocusOn(march.PositionAt(Time.unscaledTimeAsDouble), MapPresenter.CloseZoom);
+            var position = slot.March != null
+                ? slot.March.PositionAt(Time.unscaledTimeAsDouble)
+                : _client.Nodes[slot.TargetId].Position;
+            _viewport.FocusOn(position, MapPresenter.CloseZoom);
         }
 
         private void ToggleNetLab()

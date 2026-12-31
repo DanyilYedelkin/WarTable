@@ -20,6 +20,12 @@ namespace WarTable.UI
         [SerializeField] internal TMP_Text _travelTime;
         [SerializeField] internal TMP_Text _carry;
         [SerializeField] internal Button _sendButton;
+        [SerializeField] internal TMP_Text _sendLabel;
+        [SerializeField] internal GameObject _travelInfo;
+        [SerializeField] internal GameObject _gatherPicker;
+        [SerializeField] internal Button[] _gatherButtons;
+        [SerializeField] internal TMP_Text[] _gatherLabels;
+        [SerializeField] internal GameObject[] _gatherMarks;
 
         private readonly TextBuffer _text = new TextBuffer(24);
 
@@ -29,6 +35,8 @@ namespace WarTable.UI
         public event Action ClearClicked;
         public event Action SendClicked;
 
+        public int GatherSeconds { get; private set; }
+
         protected override void Awake()
         {
             base.Awake();
@@ -37,11 +45,25 @@ namespace WarTable.UI
             _allButton.onClick.AddListener(() => AllClicked?.Invoke());
             _clearButton.onClick.AddListener(() => ClearClicked?.Invoke());
             _sendButton.onClick.AddListener(() => SendClicked?.Invoke());
+            for (var i = 0; i < _gatherButtons.Length; i++)
+            {
+                var option = i;
+                _gatherButtons[i].onClick.AddListener(() => PickGatherTime(option));
+                _gatherLabels[i].SetText(_text.Clear().AppendDuration(RallyRules.GatherSeconds[i]));
+            }
+            PickGatherTime(1);
         }
 
-        public void Setup(MapNode target, Army available)
+        public void Setup(string title, string sendLabel, bool picksGatherTime)
         {
-            _title.text = Loc.Format("dispatch.title", Loc.NodeTitle(target));
+            _title.text = title;
+            _sendLabel.text = sendLabel;
+            _gatherPicker.SetActive(picksGatherTime);
+            _travelInfo.SetActive(!picksGatherTime);
+        }
+
+        public void SetAvailable(Army available)
+        {
             for (var i = 0; i < _rows.Length; i++) _rows[i].Setup((TroopType)i, available[(TroopType)i]);
         }
 
@@ -50,9 +72,9 @@ namespace WarTable.UI
             for (var i = 0; i < _rows.Length; i++) _rows[i].SetCount(army[(TroopType)i]);
         }
 
-        public void SetSummary(Army army, int garrisonPower, Forecast forecast, double travelSeconds)
+        public void SetSummary(Army army, Army allies, int garrisonPower, Forecast forecast, double travelSeconds)
         {
-            var power = army.Power;
+            var power = army.Power + allies.Power;
             _ourPower.SetText(_text.Clear().AppendInt(power));
             _theirPower.SetText(_text.Clear().AppendInt(garrisonPower));
             _carry.SetText(_text.Clear().AppendCompact(army.CarryCapacity));
@@ -64,6 +86,12 @@ namespace WarTable.UI
             _forecast.text = Loc.Forecast(forecast);
             _forecast.color = _theme.ForecastColor(forecast);
             _sendButton.interactable = !army.IsEmpty;
+        }
+
+        private void PickGatherTime(int option)
+        {
+            GatherSeconds = RallyRules.GatherSeconds[option];
+            for (var i = 0; i < _gatherMarks.Length; i++) _gatherMarks[i].SetActive(i == option);
         }
     }
 }

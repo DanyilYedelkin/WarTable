@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using WarTable.Core;
 
@@ -13,6 +14,7 @@ namespace WarTable.UI
         private readonly MapView _view;
         private readonly GameClient _client;
         private readonly MapViewport _viewport;
+        private readonly List<March> _marches = new List<March>();
 
         public MapPresenter(MapView view, GameClient client, MapViewport viewport, float worldSize)
         {
@@ -22,7 +24,7 @@ namespace WarTable.UI
             view.Bind(viewport, client.Nodes, worldSize, client.HomeId);
             view.Surface.Tapped += Pick;
             client.NodeChanged += _ => view.NodesChanged();
-            client.PlayerChanged += () => view.SetMarches(client.Marches);
+            client.PlayerChanged += ShowMarches;
             viewport.JumpTo(client.Nodes[client.HomeId].Position, CloseZoom);
         }
 
@@ -33,21 +35,43 @@ namespace WarTable.UI
         {
             if (acceptGamepad) ReadGamepad(deltaTime);
             _viewport.Tick(deltaTime);
-            _view.Tick(_client.Marches, now);
+            _view.Tick(_marches, now);
+        }
+
+        private void ShowMarches()
+        {
+            _marches.Clear();
+            for (var i = 0; i < _client.Marches.Count; i++) _marches.Add(_client.Marches[i]);
+            for (var i = 0; i < _client.Rallies.Count; i++)
+            {
+                if (_client.Rallies[i].March != null) _marches.Add(_client.Rallies[i].March);
+            }
+            _view.SetMarches(_marches);
         }
 
         public void Select(MapNode node) => _view.Select(node != null ? node.Id : -1);
 
         public void Reveal(MapNode node)
         {
-            // the sheet is at the bottom in portrait and on the right in landscape
-            var isWide = _viewport.ViewSize.X > _viewport.ViewSize.Y;
-            var right = _viewport.ViewSize.X / 2 - (isWide ? 1200 : 90);
-            var bottom = -_viewport.ViewSize.Y / 2 + (isWide ? 90 : 770);
-
+            var corner = FreeCorner();
             var position = _viewport.WorldToView(node.Position);
-            var hidden = new Float2(Mathf.Max(0, position.X - right), Mathf.Min(0, position.Y - bottom));
+            var hidden = new Float2(Mathf.Max(0, position.X - corner.X), Mathf.Min(0, position.Y - corner.Y));
             if (hidden.Length > 0) _viewport.FocusOn(_viewport.Center + hidden * (1f / _viewport.Zoom), _viewport.Zoom);
+        }
+
+        /// <summary>Puts a node in the middle of the area that the target sheet leaves free.</summary>
+        public void FocusBesideSheet(MapNode node)
+        {
+            var corner = FreeCorner();
+            var middle = new Float2(corner.X - _viewport.ViewSize.X / 2, corner.Y + _viewport.ViewSize.Y / 2) * 0.5f;
+            _viewport.FocusOn(node.Position - middle * (1f / CloseZoom), CloseZoom);
+        }
+
+        // bottom right corner of the free area: the sheet is at the bottom in portrait and on the right in landscape
+        private Float2 FreeCorner()
+        {
+            var isWide = _viewport.ViewSize.X > _viewport.ViewSize.Y;
+            return new Float2(_viewport.ViewSize.X / 2 - (isWide ? 1200 : 90), -_viewport.ViewSize.Y / 2 + (isWide ? 90 : 770));
         }
 
         private void ReadGamepad(float deltaTime)

@@ -20,7 +20,8 @@ namespace WarTable.Core
         private sealed class InFlight
         {
             public ClientRequest Request;
-            public March Preview;
+            public March March;
+            public Rally Rally;
             public ChatMessage Draft;
             public double SentAt;
             public int Attempts;
@@ -32,6 +33,7 @@ namespace WarTable.Core
         private readonly MapNode[] _nodes;
         private readonly List<InFlight> _inFlight = new List<InFlight>();
         private readonly List<March> _marches = new List<March>();
+        private readonly List<Rally> _rallies = new List<Rally>();
         private readonly List<BattleReport> _reports = new List<BattleReport>();
         private readonly List<ChatMessage> _chatLog = new List<ChatMessage>();
         private readonly List<ChatEntry> _chat = new List<ChatEntry>();
@@ -53,7 +55,7 @@ namespace WarTable.Core
             _timeout = timeout;
             _maxAttempts = maxAttempts;
             HomeId = world.HomeId;
-            _confirmed = new PlayerState(default, default, Array.Empty<March>(), 0);
+            _confirmed = new PlayerState(default, default, Array.Empty<March>(), Array.Empty<Rally>(), 0);
 
             transport.ConnectionChanged += OnConnectionChanged;
             transport.MessageReceived += OnMessage;
@@ -63,7 +65,7 @@ namespace WarTable.Core
         public event Action<MapNode> NodeChanged;
         public event Action<BattleReport> ReportReceived;
         public event Action<ConnectionStatus> StatusChanged;
-        public event Action<DispatchError> DispatchFailed;
+        public event Action<OrderError> OrderFailed;
         public event Action ChatChanged;
         public event Action ChatFailed;
 
@@ -72,7 +74,9 @@ namespace WarTable.Core
         public Army AvailableArmy { get; private set; }
         public ResourceBundle Resources => _confirmed.Resources;
         public int MarchSlots => _confirmed.MarchSlots;
+        public int UsedSlots => DispatchRules.CountUsedSlots(_marches, _rallies);
         public IReadOnlyList<March> Marches => _marches;
+        public IReadOnlyList<Rally> Rallies => _rallies;
         public IReadOnlyList<MapNode> Nodes => _nodes;
         public IReadOnlyList<BattleReport> Reports => _reports;
         public IReadOnlyList<ChatEntry> Chat => _chat;
@@ -85,10 +89,10 @@ namespace WarTable.Core
             RequestSnapshot();
         }
 
-        public DispatchError Dispatch(int nodeId, Army army)
+        public OrderError Dispatch(int nodeId, Army army)
         {
-            var error = DispatchRules.Validate(_nodes, nodeId, army, AvailableArmy, _marches.Count, MarchSlots);
-            if (error != DispatchError.None) return error;
+            var error = DispatchRules.Validate(_nodes, nodeId, army, AvailableArmy, UsedSlots, MarchSlots);
+            if (error != OrderError.None) return error;
 
             var key = _nextKey++;
             var from = _nodes[HomeId].Position;
@@ -96,11 +100,61 @@ namespace WarTable.Core
             Submit(new InFlight
             {
                 Request = ClientRequest.Dispatch(key, nodeId, army),
-                Preview = new March(key, nodeId, from, to, army, default, MarchPhase.Pending, _now,
+                March = new March(key, nodeId, from, to, army, default, MarchPhase.Pending, _now,
                     _now + March.TravelSeconds(from, to, army))
             });
             Recompute();
-            return DispatchError.None;
+            return OrderError.None;
+        }
+
+        public OrderError StartRally(int nodeId, Army army, int gatherSeconds)
+        {
+            var error = RallyRules.ValidateStart(_nodes, nodeId, gatherSeconds, army, AvailableArmy, _rallies, UsedSlots, MarchSlots);
+            if (error != OrderError.None) return error;
+
+            var key = _nextKey++;
+            Submit(new InFlight
+            {
+                Request = ClientRequest.StartRally(key, nodeId, army, gatherSeconds),
+                Rally = new Rally(key, AllianceRoster.PlayerId, nodeId, _nodes[HomeId].Position, _now, _now + gatherSeconds,
+                    RallyState.Pending, new[] { new RallyMember(AllianceRoster.PlayerId, army) })
+            });
+            Recompute();
+            return OrderError.None;
+        }
+
+        public OrderError JoinRally(long rallyId, Army army)
+        {
+            if (IsSendingRallyOrder(rallyId)) return OrderError.InProgress;
+            var error = RallyRules.ValidateJoin(FindRally(rallyId), army, AvailableArmy, UsedSlots, MarchSlots);
+            if (error != OrderError.None) return error;
+
+            Submit(new InFlight { Request = ClientRequest.JoinRally(_nextKey++, rallyId, army) });
+            Recompute();
+            return OrderError.None;
+        }
+
+        public OrderError LeaveRally(long rallyId)
+        {
+            if (IsSendingRallyOrder(rallyId)) return OrderError.InProgress;
+            var error = RallyRules.ValidateLeave(FindRally(rallyId));
+            if (error != OrderError.None) return error;
+
+            Submit(new InFlight { Request = ClientRequest.LeaveRally(_nextKey++, rallyId) });
+            Recompute();
+            return OrderError.None;
+        }
+
+        public Rally FindRally(long id) => RallyRules.Find(_rallies, id);
+
+        /// <summary>One order per rally at a time: with packet loss a leave could overtake the join before it.</summary>
+        public bool IsSendingRallyOrder(long rallyId)
+        {
+            for (var i = 0; i < _inFlight.Count; i++)
+            {
+                if (_inFlight[i].Request.RallyId == rallyId) return true;
+            }
+            return false;
         }
 
         public bool SendChat(string text)
@@ -209,11 +263,11 @@ namespace WarTable.Core
             if (message.Sequence == expected) _sequence = message.Sequence;
             _confirmed = message.State;
 
-            var settled = message.Kind == MessageKind.DispatchResult && Settle(message.Key);
+            var settled = message.Kind == MessageKind.OrderResult && Settle(message.Key);
             if (message.Chat != null) Settle(message.Key);
             if (message.Node != null) SetNode(message.Node);
             Recompute();
-            if (settled && message.Error != DispatchError.None) DispatchFailed?.Invoke(message.Error);
+            if (settled && message.Error != OrderError.None) OrderFailed?.Invoke(message.Error);
             if (message.Report != null) AddReport(message.Report);
             if (message.Chat == null) return;
             AddChat(message.Chat);
@@ -250,7 +304,7 @@ namespace WarTable.Core
             for (var i = 0; i < snapshot.Reports.Length; i++) AddReport(snapshot.Reports[i]);
             for (var i = 0; i < snapshot.ChatHistory.Length; i++) AddChat(snapshot.ChatHistory[i]);
             RecomputeChat();
-            if (timedOut > 0) DispatchFailed?.Invoke(DispatchError.TimedOut);
+            if (timedOut > 0) OrderFailed?.Invoke(OrderError.TimedOut);
             if (chatFailed) ChatFailed?.Invoke();
 
             // includes everything queued while offline
@@ -314,22 +368,64 @@ namespace WarTable.Core
 
         private void Recompute()
         {
-            var army = _confirmed.Army;
             _marches.Clear();
+            _rallies.Clear();
             for (var i = 0; i < _confirmed.Marches.Length; i++)
             {
                 // the answer may have been lost, but the march is already there
                 Settle(_confirmed.Marches[i].Key);
                 _marches.Add(_confirmed.Marches[i]);
             }
-            for (var i = 0; i < _inFlight.Count; i++)
+            for (var i = 0; i < _confirmed.Rallies.Length; i++)
             {
-                if (_inFlight[i].Preview == null) continue;
-                army -= _inFlight[i].Request.Army;
-                _marches.Add(_inFlight[i].Preview);
+                Settle(_confirmed.Rallies[i].Id);
+                _rallies.Add(_confirmed.Rallies[i]);
             }
-            AvailableArmy = army;
+
+            AvailableArmy = _confirmed.Army;
+            for (var i = 0; i < _inFlight.Count; i++) Preview(_inFlight[i]);
             PlayerChanged?.Invoke();
+        }
+
+        private void Preview(InFlight order)
+        {
+            var request = order.Request;
+            switch (request.Kind)
+            {
+                case RequestKind.Dispatch:
+                    AvailableArmy -= request.Army;
+                    _marches.Add(order.March);
+                    return;
+                case RequestKind.StartRally:
+                    AvailableArmy -= request.Army;
+                    _rallies.Add(order.Rally);
+                    return;
+                case RequestKind.JoinRally:
+                case RequestKind.LeaveRally:
+                    PreviewMembership(request);
+                    return;
+            }
+        }
+
+        private void PreviewMembership(in ClientRequest request)
+        {
+            var index = 0;
+            while (index < _rallies.Count && _rallies[index].Id != request.RallyId) index++;
+            if (index == _rallies.Count) return;
+
+            // the confirmed state may already include the order if only its answer was lost
+            var rally = _rallies[index];
+            if (request.Kind == RequestKind.JoinRally)
+            {
+                if (rally.PlayerAction != RallyAction.Join) return;
+                AvailableArmy -= request.Army;
+                _rallies[index] = rally.Join(new RallyMember(AllianceRoster.PlayerId, request.Army));
+                return;
+            }
+
+            if (RallyRules.ValidateLeave(rally) != OrderError.None) return;
+            AvailableArmy += rally.PlayerArmy;
+            _rallies[index] = rally.IsLedByPlayer ? rally.End(RallyState.Cancelled) : rally.Leave(AllianceRoster.PlayerId);
         }
 
         private void SetStatus(ConnectionStatus status)

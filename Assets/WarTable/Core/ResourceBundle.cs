@@ -48,7 +48,13 @@ namespace WarTable.Core
         {
             if (Total <= capacity) return this;
             if (capacity <= 0) return default;
-            var k = capacity / (double)Total;
+            return Share(capacity, Total);
+        }
+
+        public ResourceBundle Share(int part, int whole)
+        {
+            if (whole <= 0) return default;
+            var k = part / (double)whole;
             return new ResourceBundle((int)(Food * k), (int)(Wood * k), (int)(Stone * k), (int)(Gold * k));
         }
 

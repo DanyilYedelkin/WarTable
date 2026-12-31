@@ -6,23 +6,30 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Virtualized list with a fixed row height. Rows must not be selectable, because they get recycled.</summary>
+    /// <summary>Rows are recycled, so buttons inside them must have navigation turned off.</summary>
     public sealed class VirtualList : MonoBehaviour
     {
         [SerializeField] internal ScrollRect _scroll;
         [SerializeField] internal VirtualRow _rowPrefab;
+        [Tooltip("The smallest height if rows differ.")]
         [SerializeField] internal float _rowHeight;
 
         private readonly List<VirtualRow> _rows = new List<VirtualRow>();
         private VirtualWindow _window;
         private Action<VirtualRow, int> _bind;
+        private Action<VirtualRow> _created;
+        private Func<int, float> _heightOf;
+        private Vector2 _viewSize;
 
         public bool IsAtEnd => _window.IsAtEnd;
-        private float ViewHeight => _scroll.viewport.rect.height;
+        private Vector2 ViewSize => _scroll.viewport.rect.size;
 
-        public void Setup(int count, Action<VirtualRow, int> bind)
+        /// <param name="heightOf">Takes the index of an item and the width of the list. All rows are equal without it.</param>
+        public void Setup(int count, Action<VirtualRow, int> bind, Func<int, float, float> heightOf = null, Action<VirtualRow> created = null)
         {
             _bind = bind;
+            _created = created;
+            if (heightOf != null) _heightOf = index => heightOf(index, _viewSize.x);
             _window = new VirtualWindow(_rowHeight);
             _scroll.onValueChanged.AddListener(_ => Refresh());
             SetCount(count);
@@ -31,9 +38,15 @@ namespace WarTable.UI
         /// <summary>Also rebinds all visible rows.</summary>
         public void SetCount(int count)
         {
-            _window.Resize(count, ViewHeight);
+            _viewSize = ViewSize;
+            _window.Resize(count, _viewSize.y, _heightOf);
             _scroll.content.sizeDelta = new Vector2(0, _window.ContentHeight);
-            while (_rows.Count < _window.Capacity) _rows.Add(Instantiate(_rowPrefab, _scroll.content));
+            while (_rows.Count < _window.Capacity)
+            {
+                var row = Instantiate(_rowPrefab, _scroll.content);
+                _created?.Invoke(row);
+                _rows.Add(row);
+            }
             foreach (var row in _rows)
             {
                 row.Index = -1;
@@ -42,11 +55,21 @@ namespace WarTable.UI
             Refresh();
         }
 
+        public void Rebind() => SetCount(_window.Count);
+
+        public void ForEachVisible(Action<VirtualRow> action)
+        {
+            foreach (var row in _rows)
+            {
+                if (row.Index >= 0) action(row);
+            }
+        }
+
         public void Tick()
         {
-            if (Mathf.Approximately(ViewHeight, _window.ViewHeight)) return;
+            if (ViewSize == _viewSize) return;
             var wasAtEnd = _window.IsAtEnd;
-            SetCount(_window.Count);
+            Rebind();
             ScrollTo(wasAtEnd ? _window.MaxOffset : _window.Offset);
         }
 
@@ -72,7 +95,9 @@ namespace WarTable.UI
                 if (row.Index == i) continue;
                 if (row.Index < 0) row.gameObject.SetActive(true);
                 row.Index = i;
-                ((RectTransform)row.transform).anchoredPosition = new Vector2(0, -_window.TopOf(i));
+                var rect = (RectTransform)row.transform;
+                rect.anchoredPosition = new Vector2(0, -_window.TopOf(i));
+                rect.sizeDelta = new Vector2(rect.sizeDelta.x, _window.HeightOf(i));
                 _bind(row, i);
             }
         }

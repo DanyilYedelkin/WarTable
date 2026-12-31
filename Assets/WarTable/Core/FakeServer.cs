@@ -16,9 +16,7 @@ namespace WarTable.Core
     public sealed class FakeServer : IGameTransport
     {
         private const double HeartbeatInterval = 1.5;
-        private const int ReportHistory = 20;
         private const int ChatHistory = 100;
-        private const int MarchSlotCount = 3;
 
         private sealed class Channel<T>
         {
@@ -44,32 +42,26 @@ namespace WarTable.Core
 
         private readonly Channel<ClientRequest> _inbound = new Channel<ClientRequest>();
         private readonly Channel<ServerMessage> _outbound = new Channel<ServerMessage>();
-        private readonly Dictionary<long, DispatchError> _processed = new Dictionary<long, DispatchError>();
-        private readonly List<March> _marches = new List<March>();
-        private readonly List<BattleReport> _reports = new List<BattleReport>();
+        private readonly Dictionary<long, OrderError> _processed = new Dictionary<long, OrderError>();
         private readonly List<ChatMessage> _chat = new List<ChatMessage>();
         private readonly Dictionary<long, ChatMessage> _chatByKey = new Dictionary<long, ChatMessage>();
         private readonly ChatScript _script;
         private readonly Action<int, string> _postReply;
-        private readonly MapNode[] _nodes;
-        private readonly int _homeId;
+        private readonly GameSimulation _simulation;
         private readonly Random _random;
 
-        private Army _army;
-        private ResourceBundle _resources;
         private double _now;
         private double _nextHeartbeat;
         private long _sequence;
-        private int _nextReportId = 1;
         private bool _connected = true;
 
         public FakeServer(WorldData world, Army army, ResourceBundle resources, NetworkConditions network, int seed = 1,
-            AllianceRoster roster = null)
+            AllianceRoster roster = null, double memberRallyInterval = 0)
         {
-            _nodes = (MapNode[])world.Nodes.Clone();
-            _homeId = world.HomeId;
-            _army = army;
-            _resources = resources;
+            var rallies = roster != null ? new RallyScript(roster, world.Size, memberRallyInterval, seed) : null;
+            _simulation = new GameSimulation(world, army, resources, seed, rallies);
+            _simulation.Changed += PostState;
+            _simulation.RallyStarted += rally => PostChat(StoreChat(0, rally.LeaderId, string.Empty, rally.Id));
             _random = new Random(seed);
             Network = network;
             if (roster == null) return;
@@ -85,7 +77,8 @@ namespace WarTable.Core
         public bool IsConnected => _connected;
 
         /// <summary>Used by tests to catch duplicated orders.</summary>
-        public int AcceptedDispatches { get; private set; }
+        public int AcceptedDispatches => _simulation.AcceptedDispatches;
+        public IReadOnlyList<Rally> Rallies => _simulation.Rallies;
 
         public IReadOnlyList<ChatMessage> Chat => _chat;
 
@@ -95,7 +88,7 @@ namespace WarTable.Core
         {
             _now = now;
             UpdateConnection();
-            AdvanceMarches();
+            _simulation.Tick(now);
             _script?.Tick(now, _postReply);
 
             while (_inbound.TryReceive(now, out var request)) Handle(request);
@@ -139,11 +132,11 @@ namespace WarTable.Core
             // a retry gets the same answer and is not executed again
             if (!_processed.TryGetValue(request.Key, out var error))
             {
-                error = TryDispatch(request);
+                error = _simulation.Execute(request);
                 _processed.Add(request.Key, error);
             }
 
-            PostState(new ServerMessage { Kind = MessageKind.DispatchResult, Key = request.Key, Error = error });
+            PostState(new ServerMessage { Kind = MessageKind.OrderResult, Key = request.Key, Error = error });
         }
 
         private void HandleChat(in ClientRequest request)
@@ -162,9 +155,9 @@ namespace WarTable.Core
             _script?.OnPlayerMessage(text, _now);
         }
 
-        private ChatMessage StoreChat(long key, int authorId, string text)
+        private ChatMessage StoreChat(long key, int authorId, string text, long rallyId = 0)
         {
-            var message = new ChatMessage(_chat.Count + 1, key, authorId, text);
+            var message = new ChatMessage(_chat.Count + 1, key, authorId, text, rallyId);
             _chat.Add(message);
             return message;
         }
@@ -172,78 +165,10 @@ namespace WarTable.Core
         private void PostChat(ChatMessage message) =>
             PostState(new ServerMessage { Kind = MessageKind.ChatPosted, Key = message.Key, Chat = message });
 
-        private DispatchError TryDispatch(in ClientRequest request)
-        {
-            var error = DispatchRules.Validate(_nodes, request.NodeId, request.Army, _army, _marches.Count, MarchSlotCount);
-            if (error != DispatchError.None) return error;
-
-            var from = _nodes[_homeId].Position;
-            var to = _nodes[request.NodeId].Position;
-            _army -= request.Army;
-            _marches.Add(new March(request.Key, request.NodeId, from, to, request.Army, default,
-                MarchPhase.Outbound, _now, _now + March.TravelSeconds(from, to, request.Army)));
-            AcceptedDispatches++;
-            return DispatchError.None;
-        }
-
-        private void AdvanceMarches()
-        {
-            for (var i = _marches.Count - 1; i >= 0; i--)
-            {
-                // after a long pause a march can arrive and return in the same tick
-                if (_marches[i].Phase == MarchPhase.Outbound && _marches[i].EndAt <= _now) Arrive(i);
-                if (i < _marches.Count && _marches[i].Phase == MarchPhase.Returning && _marches[i].EndAt <= _now) Return(i);
-            }
-        }
-
-        private void Arrive(int index)
-        {
-            var march = _marches[index];
-            var node = _nodes[march.TargetId];
-
-            // already captured by another march
-            if (node.Owner == NodeOwner.Player)
-            {
-                _marches[index] = TurnBack(march, march.Army, default);
-                PostState(new ServerMessage { Kind = MessageKind.MarchReturned });
-                return;
-            }
-
-            var outcome = Combat.Resolve(march.Army, node.Garrison, _random.Next());
-            var survivors = march.Army - outcome.AttackerLosses;
-            var loot = outcome.AttackerWon ? node.Loot.LimitTo(survivors.CarryCapacity) : default;
-            var report = new BattleReport(_nextReportId++, node.Id, march.Army, node.Garrison, outcome, loot);
-
-            _reports.Add(report);
-            if (_reports.Count > ReportHistory) _reports.RemoveAt(0);
-
-            _nodes[node.Id] = outcome.AttackerWon
-                ? node.With(NodeOwner.Player, default, default)
-                : node.With(node.Owner, node.Garrison - outcome.DefenderLosses, node.Loot);
-
-            if (survivors.IsEmpty) _marches.RemoveAt(index);
-            else _marches[index] = TurnBack(march, survivors, loot);
-
-            PostState(new ServerMessage { Kind = MessageKind.BattleFinished, Node = _nodes[node.Id], Report = report });
-        }
-
-        private static March TurnBack(March march, Army survivors, ResourceBundle loot) =>
-            new March(march.Key, march.TargetId, march.From, march.To, survivors, loot, MarchPhase.Returning,
-                march.EndAt, march.EndAt + March.TravelSeconds(march.From, march.To, survivors));
-
-        private void Return(int index)
-        {
-            var march = _marches[index];
-            _marches.RemoveAt(index);
-            _army += march.Army;
-            _resources += march.Loot;
-            PostState(new ServerMessage { Kind = MessageKind.MarchReturned });
-        }
-
         private void PostState(ServerMessage message)
         {
             message.Sequence = ++_sequence;
-            message.State = CaptureState();
+            message.State = _simulation.CaptureState();
             Post(message);
         }
 
@@ -252,22 +177,20 @@ namespace WarTable.Core
             var accepted = new List<long>(_chatByKey.Keys);
             foreach (var pair in _processed)
             {
-                if (pair.Value == DispatchError.None) accepted.Add(pair.Key);
+                if (pair.Value == OrderError.None) accepted.Add(pair.Key);
             }
 
             Post(new ServerMessage
             {
                 Kind = MessageKind.Snapshot,
                 Sequence = _sequence,
-                State = CaptureState(),
-                Nodes = (MapNode[])_nodes.Clone(),
-                Reports = _reports.ToArray(),
+                State = _simulation.CaptureState(),
+                Nodes = _simulation.CaptureNodes(),
+                Reports = _simulation.CaptureReports(),
                 ChatHistory = _chat.GetRange(Math.Max(0, _chat.Count - ChatHistory), Math.Min(_chat.Count, ChatHistory)).ToArray(),
                 AcceptedKeys = accepted.ToArray()
             });
         }
-
-        private PlayerState CaptureState() => new PlayerState(_army, _resources, _marches.ToArray(), MarchSlotCount);
 
         private void Post(ServerMessage message) => Transmit(_outbound, message);
 
@@ -278,17 +201,5 @@ namespace WarTable.Core
 
         private bool IsLost() => Network.LossRate > 0 && _random.NextDouble() < Network.LossRate;
         private double Delay() => Math.Max(0, Network.Latency + (_random.NextDouble() * 2 - 1) * Network.Jitter);
-    }
-
-    public static class DispatchRules
-    {
-        public static DispatchError Validate(IReadOnlyList<MapNode> nodes, int nodeId, Army army, Army available,
-            int activeMarches, int slots)
-        {
-            if (nodeId < 0 || nodeId >= nodes.Count || nodes[nodeId].Owner == NodeOwner.Player) return DispatchError.InvalidTarget;
-            if (!army.IsValid || army.IsEmpty) return DispatchError.EmptyArmy;
-            if (!available.Covers(army)) return DispatchError.NotEnoughTroops;
-            return activeMarches >= slots ? DispatchError.NoFreeSlot : DispatchError.None;
-        }
     }
 }

@@ -1,6 +1,6 @@
 # War Table
 
-UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a target on the map, send an army, read the battle report and chat with an alliance. The server is simulated in the same process, and its network can be broken from inside the game.
+UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a target on the map, send an army, read the battle report, and chat and rally with an alliance. The server is simulated in the same process, and its network can be broken from inside the game.
 
 ## Running
 
@@ -21,7 +21,7 @@ The button with the signal icon opens Net Lab, where you can disconnect, add lat
 
 ## Code
 
-- `Core`: game rules, client state, fake server, map camera, marker clustering, list virtualization. Doesn't reference UnityEngine.
+- `Core`: game rules, client state, simulated server, map camera, marker clustering, list virtualization. Doesn't reference UnityEngine.
 - `UI`: views are MonoBehaviours that only display data, presenters are plain classes. `AppRoot` creates them and has the main `Update`.
 - `Editor`: generates the art, prefabs and scene, and validates the prefabs.
 - `Tests`: EditMode tests.
@@ -36,7 +36,13 @@ Every state change is sent as the whole player state. That is fine for a state t
 
 ### Lists
 
-The alliance ranking has 10,000 members, and only the visible rows plus two on each side exist as objects. The chat uses the same list. Row height is fixed, which keeps the math simple and makes jumping to any rank immediate, but it also means chat messages need a length limit.
+The alliance ranking has 10,000 members, and only the visible rows plus two on each side exist as objects. The chat uses the same list with rows of different heights. The list stores the top of every row, so it can jump to any row directly and finds the visible ones with a binary search. The cost is that all tops are recalculated when the number of rows changes.
+
+### Rallies
+
+A rally is a joint attack. Open a stronghold, press Rally, choose troops and a gathering time, and simulated members join until it leaves. Members also start their own, and you can join those from the card in the alliance chat. Losses are split by the troops each member brought, loot by what their survivors can carry.
+
+Starting, joining, leaving and cancelling are requests like any other, with the same keys, retries and snapshots. The client allows one unanswered request per rally, because with packet loss a "leave" could otherwise arrive before the "join" it cancels.
 
 ### Prefabs
 
@@ -57,5 +63,6 @@ dotnet test Tools/CoreTests
 ## Limitations
 
 - March timers assume that the client and the server share a clock.
+- Members send troops to a rally instantly, and their bases aren't on the map.
 - The ranking is generated from a seed and doesn't change while playing.
 - No sound, saved progress or second language.

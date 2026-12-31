@@ -22,6 +22,7 @@ namespace WarTable.UI
         public Color Accent = new Color32(0xF0, 0xC2, 0x4F, 0xFF);
         public Color Player = new Color32(0x4F, 0xC3, 0xB4, 0xFF);
         public Color Enemy = new Color32(0xE8, 0x65, 0x5A, 0xFF);
+        public Color Ally = new Color32(0x7F, 0xA9, 0xF0, 0xFF);
         public Color Neutral = new Color32(0xD8, 0xCC, 0xAE, 0xFF);
         public Color Warning = new Color32(0xF2, 0x9B, 0x4B, 0xFF);
 
@@ -29,6 +30,7 @@ namespace WarTable.UI
         public Sprite[] NodeIcons;
         public Sprite[] TroopIcons;
         public Sprite[] ResourceIcons;
+        public Sprite RallyIcon;
 
         [Header("Motion")]
         public float ShowDuration = 0.24f;
@@ -43,11 +45,32 @@ namespace WarTable.UI
             {
                 case NodeOwner.Player: return Player;
                 case NodeOwner.Enemy: return Enemy;
+                case NodeOwner.Ally: return Ally;
                 default: return Neutral;
             }
         }
 
-        public Color MarchColor(MarchPhase phase) => phase == MarchPhase.Returning ? Player : Accent;
+        public Color MarchColor(MarchPhase phase)
+        {
+            switch (phase)
+            {
+                case MarchPhase.Returning: return Player;
+                case MarchPhase.Rally: return Ally;
+                default: return Accent;
+            }
+        }
+
+        public Color RallyColor(RallyState state)
+        {
+            switch (state)
+            {
+                case RallyState.Gathering:
+                case RallyState.Marching: return Ally;
+                case RallyState.Won: return Player;
+                case RallyState.Lost: return Enemy;
+                default: return TextMuted;
+            }
+        }
 
         public Color ForecastColor(Forecast forecast)
         {

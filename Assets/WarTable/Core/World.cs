@@ -17,7 +17,8 @@ namespace WarTable.Core
     {
         Neutral = 0,
         Player = 1,
-        Enemy = 2
+        Enemy = 2,
+        Ally = 3
     }
 
     public sealed class MapNode
@@ -40,6 +41,8 @@ namespace WarTable.Core
             Garrison = garrison;
             Loot = loot;
         }
+
+        public bool IsFriendly => Owner == NodeOwner.Player || Owner == NodeOwner.Ally;
 
         public MapNode With(NodeOwner owner, Army garrison, ResourceBundle loot) =>
             new MapNode(Id, Kind, owner, Position, Level, garrison, loot);

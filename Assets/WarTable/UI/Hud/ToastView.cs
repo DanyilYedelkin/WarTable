@@ -11,6 +11,9 @@ namespace WarTable.UI
         private const int MaxQueued = 3;
 
         [SerializeField] internal CanvasGroup _group;
+        [SerializeField] internal RectTransform _mapPlace;
+        [Tooltip("The strip that modal screens leave free.")]
+        [SerializeField] internal RectTransform _modalPlace;
         [SerializeField] internal RectTransform _body;
         [SerializeField] internal Image _stripe;
         [SerializeField] internal TMP_Text _text;
@@ -26,8 +29,11 @@ namespace WarTable.UI
             _queue.Enqueue((text, color));
         }
 
-        public void Tick(float deltaTime)
+        public void Tick(float deltaTime, bool isCovered)
         {
+            var place = isCovered ? _modalPlace : _mapPlace;
+            if (_body.parent != place) _body.SetParent(place, false);
+
             _timeLeft -= deltaTime;
             if (_timeLeft > 0 || _queue.Count == 0) return;
 
