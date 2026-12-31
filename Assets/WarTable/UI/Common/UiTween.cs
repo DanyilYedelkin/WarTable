@@ -9,10 +9,7 @@ namespace WarTable.UI
         void SetTweenValue(float value);
     }
 
-    /// <summary>
-    /// Small tween runner covering what this UI needs. Entries are structs in one list, so starting a tween
-    /// allocates nothing. A new tween on the same target and channel replaces the old one.
-    /// </summary>
+    /// <summary>Minimal tweens without allocations. A new tween replaces the running one on the same target and channel.</summary>
     public static class UiTween
     {
         private enum Channel
@@ -30,7 +27,7 @@ namespace WarTable.UI
             public Vector2 From;
             public Vector2 To;
             public float Duration;
-            public float Elapsed; // negative while waiting for the delay
+            public float Elapsed; // negative during the delay
             public Action Done;
         }
 
@@ -51,7 +48,7 @@ namespace WarTable.UI
 
         public static void Tick(float deltaTime)
         {
-            // Backwards, because a finished entry is removed and its callback may add new ones at the end.
+            // backwards: finished entries are removed and Done may add new ones
             for (var i = Entries.Count - 1; i >= 0; i--)
             {
                 var entry = Entries[i];

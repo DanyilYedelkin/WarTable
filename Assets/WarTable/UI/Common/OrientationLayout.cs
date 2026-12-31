@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace WarTable.UI
 {
-    /// <summary>Two authored placements of the same panel. A bottom sheet on a phone becomes a side panel on a wide screen.</summary>
     [RequireComponent(typeof(RectTransform))]
     public sealed class OrientationLayout : MonoBehaviour
     {

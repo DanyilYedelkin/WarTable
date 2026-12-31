@@ -2,7 +2,6 @@ using System;
 
 namespace WarTable.Core
 {
-    /// <summary>Minimal 2D vector, so that Core stays free of UnityEngine and can be tested with plain dotnet.</summary>
     public readonly struct Float2 : IEquatable<Float2>
     {
         public readonly float X;

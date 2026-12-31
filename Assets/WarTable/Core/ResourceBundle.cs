@@ -44,7 +44,6 @@ namespace WarTable.Core
 
         public int Total => Food + Wood + Stone + Gold;
 
-        /// <summary>Scales every resource down evenly so that the total fits into <paramref name="capacity"/>.</summary>
         public ResourceBundle LimitTo(int capacity)
         {
             if (Total <= capacity) return this;

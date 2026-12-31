@@ -15,6 +15,7 @@ namespace WarTable.Core
     public enum RequestKind
     {
         Dispatch,
+        Chat,
         Snapshot
     }
 
@@ -24,25 +25,25 @@ namespace WarTable.Core
         public readonly long Key;
         public readonly int NodeId;
         public readonly Army Army;
+        public readonly string Text;
 
-        private ClientRequest(RequestKind kind, long key, int nodeId, Army army)
+        private ClientRequest(RequestKind kind, long key, int nodeId, Army army, string text)
         {
             Kind = kind;
             Key = key;
             NodeId = nodeId;
             Army = army;
+            Text = text;
         }
 
         public static ClientRequest Dispatch(long key, int nodeId, Army army) =>
-            new ClientRequest(RequestKind.Dispatch, key, nodeId, army);
+            new ClientRequest(RequestKind.Dispatch, key, nodeId, army, null);
 
-        public static ClientRequest Snapshot() => new ClientRequest(RequestKind.Snapshot, 0, 0, default);
+        public static ClientRequest Chat(long key, string text) => new ClientRequest(RequestKind.Chat, key, 0, default, text);
+
+        public static ClientRequest Snapshot() => new ClientRequest(RequestKind.Snapshot, 0, 0, default, null);
     }
 
-    /// <summary>
-    /// The complete player state. Small enough to travel with every message,
-    /// which removes a whole class of "missed one delta" bugs.
-    /// </summary>
     public sealed class PlayerState
     {
         public readonly Army Army;
@@ -61,11 +62,12 @@ namespace WarTable.Core
 
     public enum MessageKind
     {
-        /// <summary>Repeats the latest sequence number, so a lost final message is noticed too.</summary>
+        /// <summary>Carries the latest sequence number, so losing the last message is noticed too.</summary>
         Heartbeat,
         DispatchResult,
         BattleFinished,
         MarchReturned,
+        ChatPosted,
         Snapshot
     }
 
@@ -75,7 +77,7 @@ namespace WarTable.Core
         public long Sequence;
         public PlayerState State;
 
-        // DispatchResult
+        // DispatchResult, ChatPosted
         public long Key;
         public DispatchError Error;
 
@@ -83,13 +85,16 @@ namespace WarTable.Core
         public MapNode Node;
         public BattleReport Report;
 
+        // ChatPosted
+        public ChatMessage Chat;
+
         // Snapshot
         public MapNode[] Nodes = Array.Empty<MapNode>();
         public BattleReport[] Reports = Array.Empty<BattleReport>();
+        public ChatMessage[] ChatHistory = Array.Empty<ChatMessage>();
         public long[] AcceptedKeys = Array.Empty<long>();
     }
 
-    /// <summary>The only thing the client knows about the network. Replace FakeServer with a socket and nothing above changes.</summary>
     public interface IGameTransport
     {
         bool IsConnected { get; }

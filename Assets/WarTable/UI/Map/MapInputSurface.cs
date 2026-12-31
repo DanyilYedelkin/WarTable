@@ -5,10 +5,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>
-    /// Turns pointers into pan, pinch, wheel zoom, fling and tap. It is the only raycast target of the map:
-    /// hundreds of markers stay out of the raycaster, taps are resolved by distance.
-    /// </summary>
     public sealed class MapInputSurface : MonoBehaviour,
         IPointerDownHandler, IPointerUpHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IScrollHandler, IPointerClickHandler
     {
@@ -29,7 +25,6 @@ namespace WarTable.UI
         private float _lastDragTime;
         private MapViewport _viewport;
 
-        /// <summary>View-space position of a tap.</summary>
         public event Action<Vector2> Tapped;
 
         public void Bind(MapViewport viewport) => _viewport = viewport;
@@ -53,7 +48,7 @@ namespace WarTable.UI
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            // Start from the current position: otherwise the map jumps by the drag threshold.
+            // otherwise the map jumps by the drag threshold
             var index = IndexOf(eventData.pointerId);
             if (index >= 0) _pointers[index].Position = ToView(eventData.position);
         }
@@ -68,33 +63,33 @@ namespace WarTable.UI
 
             if (_pointerCount == 1)
             {
-                _viewport.Pan(ToCore(position - previous));
+                _viewport.Pan((position - previous).ToFloat2());
                 TrackVelocity(position - previous);
             }
             else
             {
                 var other = _pointers[1 - index].Position;
-                _viewport.Pan(ToCore((position - previous) * 0.5f)); // the midpoint moves by half
+                _viewport.Pan(((position - previous) * 0.5f).ToFloat2()); // the midpoint moves by half
                 var before = Vector2.Distance(previous, other);
                 var after = Vector2.Distance(position, other);
-                if (before > 1f && after > 1f) _viewport.ZoomAt(after / before, ToCore((position + other) * 0.5f));
+                if (before > 1f && after > 1f) _viewport.ZoomAt(after / before, ((position + other) * 0.5f).ToFloat2());
             }
             _pointers[index].Position = position;
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
-            // Held still before the release means "stop here", not "throw".
+            // no fling if the finger stopped before release
             var fresh = Time.unscaledTime - _lastDragTime < 0.06f;
             if (_pinched || !fresh || _velocity.magnitude < MinFlingSpeed) return;
-            _viewport.Fling(ToCore(Vector2.ClampMagnitude(_velocity, MaxFlingSpeed)));
+            _viewport.Fling(Vector2.ClampMagnitude(_velocity, MaxFlingSpeed).ToFloat2());
         }
 
         public void OnScroll(PointerEventData eventData)
         {
-            // Input backends disagree on the size of one wheel notch; trackpads send fractions.
+            // wheel step differs between input backends
             var steps = Mathf.Clamp(eventData.scrollDelta.y, -1f, 1f);
-            _viewport.ZoomAt(Mathf.Pow(WheelStep, steps), ToCore(ToView(eventData.position)));
+            _viewport.ZoomAt(Mathf.Pow(WheelStep, steps), ToView(eventData.position).ToFloat2());
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -123,11 +118,8 @@ namespace WarTable.UI
 
         private Vector2 ToView(Vector2 screen)
         {
-            // The canvas is an overlay, hence no camera. The pivot is in the middle, as in MapViewport.
             RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)transform, screen, null, out var local);
             return local;
         }
-
-        private static Float2 ToCore(Vector2 v) => new Float2(v.x, v.y);
     }
 }

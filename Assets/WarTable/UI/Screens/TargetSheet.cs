@@ -6,7 +6,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Details of the tapped node. Not modal: the map behind it can still be moved.</summary>
     public sealed class TargetSheet : UiScreen
     {
         [SerializeField] internal Image _rim;
@@ -26,7 +25,7 @@ namespace WarTable.UI
             _attackButton.onClick.AddListener(() => AttackClicked?.Invoke());
         }
 
-        /// <param name="blocker">Why an army cannot be sent, or null if it can.</param>
+        /// <param name="blocker">Reason why the army can't be sent, or null.</param>
         public void SetNode(MapNode node, float distance, string blocker)
         {
             var color = _theme.OwnerColor(node.Owner);

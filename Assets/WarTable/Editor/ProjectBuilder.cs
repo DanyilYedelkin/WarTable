@@ -11,10 +11,7 @@ using WarTable.UI;
 
 namespace WarTable.EditorTools
 {
-    /// <summary>
-    /// "War Table / Build Project" creates sprites, theme, prefabs and the scene from code. Running it again
-    /// updates the same assets and keeps their GUIDs, but manual edits inside the Generated folder are lost.
-    /// </summary>
+    /// <summary>Generates sprites, prefabs and the scene. Manual changes in the Generated folder are overwritten.</summary>
     public static class ProjectBuilder
     {
         private const string Generated = "Assets/WarTable/Generated";
@@ -37,7 +34,7 @@ namespace WarTable.EditorTools
                 return;
             }
 
-            // TextMeshPro has no default font until its essentials are imported. The import is asynchronous.
+            // No default font until TMP Essentials are imported, and the import is async.
             var package = Path.GetFullPath(TmpEssentials);
             if (!File.Exists(package))
             {
@@ -58,8 +55,7 @@ namespace WarTable.EditorTools
         {
             try
             {
-                // The scene goes first. Opening one unloads clean assets that nothing in the project references, and
-                // local variables do not count: prefabs and textures loaded before this line would be dead after it.
+                // Create the scene first. NewScene unloads assets that are not referenced yet, including the ones held in local variables.
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
                 Progress("Sprites", 0.1f);
@@ -90,18 +86,18 @@ namespace WarTable.EditorTools
 
         private static void BuildScene(Scene scene, PrefabBuilder prefabs, UiTheme theme, LocTable texts)
         {
-            // Prefabs are assembled in the open scene; each one leaves it as soon as it is saved.
             var map = prefabs.Map();
             var hud = prefabs.Hud();
             var target = prefabs.Target();
             var dispatch = prefabs.Dispatch();
             var report = prefabs.Report();
+            var alliance = prefabs.Alliance();
             var ring = prefabs.FocusRing();
 
             var camera = new GameObject("Camera", typeof(Camera)).GetComponent<Camera>();
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = theme.Track;
-            camera.cullingMask = 0; // the whole game is an overlay canvas
+            camera.cullingMask = 0; // everything is on an overlay canvas
             camera.gameObject.tag = "MainCamera";
 
             var events = new GameObject("EventSystem", typeof(EventSystem));
@@ -116,7 +112,7 @@ namespace WarTable.EditorTools
             root.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = root.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            // A square reference with Expand means "the short side is 1080 units" in any orientation.
+            // square reference + Expand = the short side is always 1080
             scaler.referenceResolution = new Vector2(UiKit.ShortSide, UiKit.ShortSide);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
@@ -128,6 +124,7 @@ namespace WarTable.EditorTools
             app._targetSheet = Place(target, root.transform);
             app._dispatchScreen = Place(dispatch, root.transform);
             app._reportScreen = Place(report, root.transform);
+            app._allianceScreen = Place(alliance, root.transform);
 
             var overlay = new GameObject("Overlay", typeof(RectTransform), typeof(Canvas));
             overlay.transform.SetParent(root.transform, false);
@@ -145,17 +142,16 @@ namespace WarTable.EditorTools
 
         private static T Place<T>(T prefab, Transform parent) where T : Component
         {
-            var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject, parent);
+            var instance = PrefabBuilder.Nested(prefab, parent, prefab.name);
             if (instance.TryGetComponent<Canvas>(out var canvas))
             {
-                // While a prefab is saved, its canvas is a root one: Unity then drives its RectTransform and ignores
-                // overrideSorting. Both make sense only here, under the real root canvas.
+                // In a saved prefab the canvas is a root one, so Unity drives its RectTransform and drops overrideSorting.
                 var rect = (RectTransform)instance.transform;
                 rect.Fill();
                 rect.localScale = Vector3.one;
                 canvas.overrideSorting = true;
             }
-            return instance.GetComponent<T>();
+            return instance;
         }
 
         private static void AssignIcons(UiTheme theme, ArtBuilder art)

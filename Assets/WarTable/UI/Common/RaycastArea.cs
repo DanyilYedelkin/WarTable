@@ -3,10 +3,7 @@ using UnityEngine.UI;
 
 namespace WarTable.UI
 {
-    /// <summary>
-    /// Invisible area that receives or blocks touches. It draws no geometry, unlike the usual transparent Image,
-    /// which still costs fill rate. All decorative graphics keep raycastTarget off.
-    /// </summary>
+    /// <summary>Raycast target without geometry. A transparent Image would still cost fill rate.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class RaycastArea : Graphic
     {

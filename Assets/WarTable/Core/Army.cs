@@ -42,7 +42,6 @@ namespace WarTable.Core
 
         public static TroopStats Stats(TroopType type) => Table[(int)type];
 
-        /// <summary>Infantry beats cavalry, cavalry beats archers, archers beat infantry. Siege is weak to cavalry.</summary>
         public static double Matchup(TroopType attacker, TroopType defender)
         {
             switch (attacker)
@@ -62,7 +61,6 @@ namespace WarTable.Core
         }
     }
 
-    /// <summary>Troop counts by type. A value type on purpose: the dispatch screen recalculates it on every slider tick.</summary>
     public readonly struct Army : IEquatable<Army>
     {
         public readonly int Infantry;
@@ -97,29 +95,9 @@ namespace WarTable.Core
         public bool IsEmpty => Total <= 0;
         public bool IsValid => Infantry >= 0 && Archers >= 0 && Cavalry >= 0 && Siege >= 0;
 
-        public int Power
-        {
-            get
-            {
-                var sum = 0;
-                for (var i = 0; i < Troops.TypeCount; i++)
-                    sum += this[(TroopType)i] * Troops.Stats((TroopType)i).Power;
-                return sum;
-            }
-        }
+        public int Power => Sum(stats => stats.Power);
+        public int CarryCapacity => Sum(stats => stats.Carry);
 
-        public int CarryCapacity
-        {
-            get
-            {
-                var sum = 0;
-                for (var i = 0; i < Troops.TypeCount; i++)
-                    sum += this[(TroopType)i] * Troops.Stats((TroopType)i).Carry;
-                return sum;
-            }
-        }
-
-        /// <summary>Tiles per second. A march moves at the pace of its slowest unit.</summary>
         public float Speed
         {
             get
@@ -132,6 +110,13 @@ namespace WarTable.Core
                 }
                 return slowest < float.MaxValue ? slowest : 0f;
             }
+        }
+
+        private int Sum(Func<TroopStats, int> value)
+        {
+            var sum = 0;
+            for (var i = 0; i < Troops.TypeCount; i++) sum += this[(TroopType)i] * value(Troops.Stats((TroopType)i));
+            return sum;
         }
 
         public Army With(TroopType type, int count) => new Army(

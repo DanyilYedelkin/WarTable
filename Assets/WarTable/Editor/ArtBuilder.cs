@@ -7,7 +7,6 @@ using WarTable.Core;
 
 namespace WarTable.EditorTools
 {
-    /// <summary>Writes the generated art to disk and configures its import.</summary>
     internal sealed class ArtBuilder
     {
         private const int IconSize = 128;
@@ -27,6 +26,8 @@ namespace WarTable.EditorTools
 
         public void BuildSprites()
         {
+            // otherwise the atlas is repacked after every sprite; BuildAtlas enables it again
+            EditorSettings.spritePackerMode = SpritePackerMode.Disabled;
             foreach (var name in IconPainter.Names) WriteSprite(name, IconSize, IconPainter.Draw(name, IconSize), 0, 100);
             WriteSprite("panel", 128, IconPainter.DrawPanel(128, 36, 0), 44, 200);
             WriteSprite("panelline", 128, IconPainter.DrawPanel(128, 36, 4), 44, 200);
@@ -96,12 +97,13 @@ namespace WarTable.EditorTools
             settings.spriteBorder = Vector4.one * border;
             settings.alphaIsTransparency = true;
             settings.mipmapEnabled = false;
+            settings.npotScale = TextureImporterNPOTScale.None; // the default is not allowed for sprites
             settings.wrapMode = TextureWrapMode.Clamp;
             importer.SetTextureSettings(settings);
+            importer.textureCompression = TextureImporterCompression.Uncompressed; // compressed in the atlas
             importer.SaveAndReimport();
         }
 
-        /// <summary>One atlas for the whole UI: icons, panels and bars end up in the same draw call.</summary>
         private void BuildAtlas()
         {
             EditorSettings.spritePackerMode = SpritePackerMode.SpriteAtlasV2;

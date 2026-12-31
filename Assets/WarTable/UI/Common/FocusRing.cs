@@ -3,7 +3,6 @@ using UnityEngine.EventSystems;
 
 namespace WarTable.UI
 {
-    /// <summary>One frame that follows the selected control. Visible only while the player uses a gamepad or keyboard.</summary>
     public sealed class FocusRing : MonoBehaviour
     {
         private const float Padding = 10f;

@@ -84,11 +84,7 @@ namespace WarTable.UI
             ReportsRequested?.Invoke();
         }
 
-        private void ShowUnread()
-        {
-            _view._reportsBadge.SetActive(_unread > 0);
-            _view._reportsBadgeText.text = _unread.ToString();
-        }
+        private void ShowUnread() => _view._reportsBadge.Set(_unread);
 
         private void FollowMarch(March march)
         {

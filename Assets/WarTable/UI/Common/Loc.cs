@@ -5,7 +5,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Text lookup by key. Swap the table to switch the language.</summary>
     public static class Loc
     {
         private static readonly string[] NodeKeys =
@@ -15,6 +14,7 @@ namespace WarTable.UI
             { "forecast.none", "forecast.hopeless", "forecast.risky", "forecast.favourable", "forecast.overwhelming" };
         private static readonly string[] ErrorKeys =
             { "", "error.empty", "error.troops", "error.slot", "error.target", "error.timeout" };
+        private static readonly string[] RoleKeys = { "alliance.member", "alliance.officer", "alliance.leader" };
 
         private static readonly Dictionary<string, string> Table = new Dictionary<string, string>();
 
@@ -27,7 +27,6 @@ namespace WarTable.UI
             Changed?.Invoke();
         }
 
-        /// <summary>A missing key is returned as "#key": ugly on purpose, so that nobody ships it.</summary>
         public static string Get(string key) => Table.TryGetValue(key, out var text) ? text : "#" + key;
 
         public static string Format(string key, object arg) => string.Format(Get(key), arg);
@@ -37,6 +36,7 @@ namespace WarTable.UI
         public static string Troop(TroopType type) => Get(TroopKeys[(int)type]);
         public static string Forecast(Forecast forecast) => Get(ForecastKeys[(int)forecast]);
         public static string Error(DispatchError error) => Get(ErrorKeys[(int)error]);
+        public static string Role(AllianceRole role) => Get(RoleKeys[(int)role]);
         public static string NodeTitle(MapNode node) => Format("node.title", Node(node.Kind), node.Level);
     }
 }

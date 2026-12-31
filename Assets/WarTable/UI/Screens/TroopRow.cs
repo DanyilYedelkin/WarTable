@@ -6,7 +6,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>One troop type on the dispatch screen: slider plus fine-tuning buttons.</summary>
     public sealed class TroopRow : MonoBehaviour
     {
         [SerializeField] internal UiTheme _theme;
@@ -44,7 +43,7 @@ namespace WarTable.UI
             _icon.sprite = _theme.TroopIcons[(int)type];
             _name.text = Loc.Troop(type);
             _slider.minValue = 0;
-            _slider.maxValue = Mathf.Max(1, available); // a zero-length slider divides by zero
+            _slider.maxValue = Mathf.Max(1, available); // zero range divides by zero
             _slider.interactable = available > 0;
             _minus.interactable = available > 0;
             _plus.interactable = available > 0;
@@ -60,7 +59,7 @@ namespace WarTable.UI
         private void ShowCount()
         {
             _text.Clear().AppendInt((int)_slider.value).Append(" / ").AppendInt(_slider.interactable ? (int)_slider.maxValue : 0);
-            _count.SetCharArray(_text.Chars, 0, _text.Length);
+            _count.SetText(_text);
         }
     }
 }

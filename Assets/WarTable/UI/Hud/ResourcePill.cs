@@ -4,7 +4,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Resource counter that counts up to a new value instead of jumping.</summary>
     public sealed class ResourcePill : MonoBehaviour, ITweenValue
     {
         [SerializeField] internal TMP_Text _value;
@@ -31,12 +30,12 @@ namespace WarTable.UI
 
         public void SetTweenValue(float value)
         {
-            // A float cannot hold large integers exactly, so the final step takes the real number.
+            // float loses precision on large values, so finish on the exact one
             var amount = Mathf.Approximately(value, _target) ? _target : Mathf.RoundToInt(value);
             if (amount == _shown) return;
             _shown = amount;
             _text.Clear().AppendCompact(amount);
-            _value.SetCharArray(_text.Chars, 0, _text.Length);
+            _value.SetText(_text);
         }
     }
 }

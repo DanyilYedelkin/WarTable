@@ -38,10 +38,9 @@ namespace WarTable.UI
 
         public void Select(MapNode node) => _view.Select(node != null ? node.Id : -1);
 
-        /// <summary>Moves the map just enough to show a node that the target sheet would cover.</summary>
         public void Reveal(MapNode node)
         {
-            // The sheet takes the bottom of a tall screen and the right side of a wide one.
+            // the sheet is at the bottom in portrait and on the right in landscape
             var isWide = _viewport.ViewSize.X > _viewport.ViewSize.Y;
             var right = _viewport.ViewSize.X / 2 - (isWide ? 1200 : 90);
             var bottom = -_viewport.ViewSize.Y / 2 + (isWide ? 90 : 770);
@@ -57,7 +56,7 @@ namespace WarTable.UI
             if (pan.sqrMagnitude > 0.02f)
             {
                 var step = pan * (-StickSpeed * deltaTime);
-                _viewport.Pan(new Float2(step.x, step.y));
+                _viewport.Pan(step.ToFloat2());
             }
             if (Mathf.Abs(GameInput.MapZoom) > 0.05f) _viewport.ZoomAt(Mathf.Exp(GameInput.MapZoom * 1.6f * deltaTime), default);
             if (GameInput.MapSelectPressed) Pick(Vector2.zero);

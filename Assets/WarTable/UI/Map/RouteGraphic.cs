@@ -5,7 +5,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>All march routes in one mesh. It is rebuilt when the set of marches or the zoom changes, not when the map pans.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class RouteGraphic : MaskableGraphic
     {
@@ -37,11 +36,9 @@ namespace WarTable.UI
             for (var i = 0; i < marches.Count; i++)
             {
                 var march = marches[i];
-                var tint = march.Phase == MarchPhase.Returning ? theme.Player : theme.Accent;
+                var tint = theme.MarchColor(march.Phase);
                 if (march.Phase == MarchPhase.Pending) tint.a *= 0.45f;
-                _routes.Add(new Route(
-                    new Vector2(march.From.X, march.From.Y) * zoom,
-                    new Vector2(march.To.X, march.To.Y) * zoom, tint));
+                _routes.Add(new Route(march.From.ToVector2() * zoom, march.To.ToVector2() * zoom, tint));
             }
             SetVerticesDirty();
         }

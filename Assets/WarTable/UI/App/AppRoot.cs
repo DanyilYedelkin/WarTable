@@ -3,7 +3,7 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Composition root: the one place where objects are created and the one Update that drives them, in a fixed order.</summary>
+    /// <summary>Creates everything and owns the only Update.</summary>
     public sealed class AppRoot : MonoBehaviour
     {
         [SerializeField] internal UiTheme _theme;
@@ -13,16 +13,27 @@ namespace WarTable.UI
         [SerializeField] internal TargetSheet _targetSheet;
         [SerializeField] internal DispatchScreen _dispatchScreen;
         [SerializeField] internal ReportScreen _reportScreen;
+        [SerializeField] internal AllianceScreen _allianceScreen;
 
         private FakeServer _server;
         private GameClient _client;
         private MapPresenter _map;
         private HudPresenter _hud;
         private BattlePresenter _battle;
+        private AlliancePresenter _alliance;
         private ScreenStack _screens;
+
+        private bool IsWired => _theme && _locTable && _mapView && _hudView && _targetSheet && _dispatchScreen && _reportScreen && _allianceScreen;
 
         private void Start()
         {
+            enabled = false; // stays off if the setup below fails, instead of throwing every frame
+            if (!IsWired)
+            {
+                Debug.LogError("The scene is out of date. Run War Table > Build Project.", this);
+                return;
+            }
+
             Application.targetFrameRate = 60;
             Loc.Load(_locTable);
             ScreenShape.Tick();
@@ -30,7 +41,9 @@ namespace WarTable.UI
 
             var world = WorldGenerator.Generate();
             var network = new NetworkConditions();
-            _server = new FakeServer(world, new Army(600, 450, 300, 40), new ResourceBundle(12400, 9800, 6150, 1200), network);
+            var army = new Army(600, 450, 300, 40);
+            var roster = AllianceRoster.Generate(army.Power);
+            _server = new FakeServer(world, army, new ResourceBundle(12400, 9800, 6150, 1200), network, roster: roster);
             _client = new GameClient(_server, world);
             var viewport = new MapViewport(world.Size, 24f, 120f);
 
@@ -38,9 +51,11 @@ namespace WarTable.UI
             _map = new MapPresenter(_mapView, _client, viewport, world.Size);
             _hud = new HudPresenter(_hudView, _client, viewport, network, _theme);
             _battle = new BattlePresenter(_client, _map, viewport, _screens, _targetSheet, _dispatchScreen, _reportScreen, _hudView);
+            _alliance = new AlliancePresenter(_client, roster, _screens, _allianceScreen, _hudView);
             _hud.ReportsRequested += _battle.OpenLatestReport;
 
             _client.Connect(Time.unscaledTimeAsDouble);
+            enabled = true;
         }
 
         private void Update()
@@ -54,7 +69,8 @@ namespace WarTable.UI
             _client.Tick(now);
             _screens.Tick();
             _battle.Tick();
-            _map.Tick(now, deltaTime, _screens.IsEmpty || !_dispatchScreen.IsOpen && !_reportScreen.IsOpen);
+            _alliance.Tick(deltaTime);
+            _map.Tick(now, deltaTime, !_screens.HasModal);
             _hud.Tick(now, deltaTime);
             UiTween.Tick(deltaTime);
         }

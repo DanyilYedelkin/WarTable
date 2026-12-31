@@ -20,7 +20,6 @@ namespace WarTable.Core
         Enemy = 2
     }
 
-    /// <summary>Immutable: a change arrives from the server as a new instance, so readers can never see half an update.</summary>
     public sealed class MapNode
     {
         public readonly int Id;
@@ -60,7 +59,6 @@ namespace WarTable.Core
         }
     }
 
-    /// <summary>Height field shared by the world generator (nodes avoid water) and the baked terrain texture.</summary>
     public static class TerrainField
     {
         public const float SeaLevel = 0.36f;
@@ -119,7 +117,7 @@ namespace WarTable.Core
                 new MapNode(0, NodeKind.Stronghold, NodeOwner.Player, home, 9, default, default)
             };
 
-            // Bounded attempts: a crowded map ends up with fewer nodes instead of hanging.
+            // limited attempts, a crowded map just gets fewer nodes
             for (var attempt = 0; attempt < nodeCount * 30 && nodes.Count < nodeCount; attempt++)
             {
                 var position = new Float2(
@@ -152,8 +150,7 @@ namespace WarTable.Core
                 : roll < 94 ? NodeKind.Camp
                 : NodeKind.Stronghold;
 
-            // Difficulty grows with distance from home.
-            var level = Math.Max(1, Math.Min(10, 1 + (int)(remoteness * 8) + random.Next(-1, 2)));
+            var level = Math.Clamp(1 + (int)(remoteness * 8) + random.Next(-1, 2), 1, 10);
             var strength = 14 * level * level + 30 * level;
             if (kind == NodeKind.Stronghold) strength *= 2;
             else if (kind != NodeKind.Camp) strength = strength * 2 / 3;

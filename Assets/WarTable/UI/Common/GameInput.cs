@@ -5,21 +5,18 @@ using UnityEngine.InputSystem;
 
 namespace WarTable.UI
 {
-    /// <summary>The few inputs that do not come through the EventSystem. Works with either input backend.</summary>
     public static class GameInput
     {
-        /// <summary>True after gamepad or keyboard navigation, false after a touch or a mouse move.</summary>
         public static bool IsNavigating { get; private set; }
-        /// <summary>Esc, Android Back, gamepad B / Circle.</summary>
+        /// <summary>Esc, Android Back, gamepad B.</summary>
         public static bool BackPressed { get; private set; }
-        /// <summary>Gamepad X / Square: select what is under the reticle.</summary>
+        /// <summary>Gamepad X.</summary>
         public static bool MapSelectPressed { get; private set; }
         public static Vector2 MapPan { get; private set; }
         public static float MapZoom { get; private set; }
+        public static int PageStep { get; private set; }
 
-        /// <summary>
-        /// The default UI actions use both sticks for navigation. The right one moves the map here, so it is unbound from the UI.
-        /// </summary>
+        /// <summary>The default UI actions navigate with both sticks, but here the right one moves the map.</summary>
         public static void ReserveRightStick()
         {
 #if ENABLE_INPUT_SYSTEM
@@ -43,6 +40,7 @@ namespace WarTable.UI
             MapSelectPressed = false;
             MapPan = Vector2.zero;
             MapZoom = 0;
+            PageStep = 0;
             bool navigated;
             bool pointed;
 
@@ -58,7 +56,12 @@ namespace WarTable.UI
             pointed = mouse != null && mouse.delta.ReadValue().sqrMagnitude > 4f ||
                 touch != null && touch.primaryTouch.press.wasPressedThisFrame;
 
-            if (keyboard != null) BackPressed = keyboard.escapeKey.wasPressedThisFrame;
+            if (keyboard != null)
+            {
+                BackPressed = keyboard.escapeKey.wasPressedThisFrame;
+                if (keyboard.pageUpKey.wasPressedThisFrame) PageStep = -1;
+                if (keyboard.pageDownKey.wasPressedThisFrame) PageStep = 1;
+            }
             if (gamepad != null)
             {
                 BackPressed |= gamepad.buttonEast.wasPressedThisFrame;
@@ -70,6 +73,8 @@ namespace WarTable.UI
             }
 #else
             BackPressed = Input.GetKeyDown(KeyCode.Escape);
+            if (Input.GetKeyDown(KeyCode.PageUp)) PageStep = -1;
+            if (Input.GetKeyDown(KeyCode.PageDown)) PageStep = 1;
             navigated = Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow) ||
                 Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow);
             pointed = Input.GetMouseButtonDown(0) || Input.touchCount > 0;

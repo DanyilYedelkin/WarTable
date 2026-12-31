@@ -3,10 +3,7 @@ using System.Collections.Generic;
 
 namespace WarTable.EditorTools
 {
-    /// <summary>
-    /// Draws the placeholder icon set from signed distance functions, so the project ships without third-party art.
-    /// Coordinates are -1..1 with Y up; a negative distance is inside the shape.
-    /// </summary>
+    /// <summary>Icons as signed distance functions. Coordinates are -1..1, Y up, negative is inside.</summary>
     public static class IconPainter
     {
         private delegate float Shape(float x, float y);
@@ -56,6 +53,8 @@ namespace WarTable.EditorTools
             ["right"] = (x, y) => Union(Line(x, y, -0.26f, 0.56f, 0.3f, 0, 0.11f), Line(x, y, 0.3f, 0, -0.26f, -0.56f, 0.11f)),
             ["report"] = (x, y) => Cut(Box(x, y, 0, 0, 0.8f, 0.56f) - 0.04f,
                 Union(Line(x, y, -0.8f, 0.5f, 0, -0.08f, 0.05f), Line(x, y, 0, -0.08f, 0.8f, 0.5f, 0.05f))),
+            ["alliance"] = (x, y) => Union(Person(x, y, 0, 0.42f, 1f),
+                Cut(Union(Person(x, y, -0.58f, 0.24f, 0.76f), Person(x, y, 0.58f, 0.24f, 0.76f)), Person(x, y, 0, 0.42f, 1f) - 0.09f)),
             ["network"] = (x, y) => Union(Circle(x, y, 0, -0.56f, 0.14f),
                 Math.Max(Math.Min(Math.Abs(Circle(x, y, 0, -0.56f, 0.5f)) - 0.09f, Math.Abs(Circle(x, y, 0, -0.56f, 0.92f)) - 0.09f),
                     Math.Abs(x) * 0.8f - (y + 0.5f))),
@@ -74,7 +73,7 @@ namespace WarTable.EditorTools
 
         public static IEnumerable<string> Names => Shapes.Keys;
 
-        /// <summary>Coverage 0..1 per pixel, bottom row first, as Texture2D expects.</summary>
+        /// <summary>Coverage per pixel, bottom row first.</summary>
         public static float[] Draw(string name, int size)
         {
             var shape = Shapes[name];
@@ -88,7 +87,7 @@ namespace WarTable.EditorTools
             return result;
         }
 
-        /// <summary>Panel with cut corners, made for nine-slicing. A zero line width fills the shape.</summary>
+        /// <summary>Zero line width means filled.</summary>
         public static float[] DrawPanel(int size, float cut, float line)
         {
             var result = new float[size * size];
@@ -120,6 +119,10 @@ namespace WarTable.EditorTools
             return d;
         }
 
+        private static float Person(float x, float y, float cx, float headY, float scale) => Math.Min(
+            Circle(x, y, cx, headY, 0.25f * scale),
+            Math.Max(Ellipse(x, y, cx, headY - 0.98f * scale, 0.44f * scale, 0.62f * scale), -0.62f - y));
+
         private static float Leaf(float x, float y, float cx, float cy)
         {
             const float cos = 0.766f, sin = 0.643f;
@@ -131,7 +134,7 @@ namespace WarTable.EditorTools
         private static float Selection(float x, float y)
         {
             var ring = Math.Abs(Hexagon(x, y, 0.86f)) - 0.06f;
-            return Math.Max(ring, 0.22f - Math.Abs(x)); // open at the top and the bottom
+            return Math.Max(ring, 0.22f - Math.Abs(x));
         }
 
         private static float Union(params float[] distances)

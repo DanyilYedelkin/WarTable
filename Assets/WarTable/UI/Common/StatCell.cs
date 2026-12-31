@@ -5,7 +5,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Icon with a number: troops in a garrison, resources in the loot.</summary>
     public sealed class StatCell : MonoBehaviour
     {
         [SerializeField] internal Image _icon;
@@ -18,7 +17,7 @@ namespace WarTable.UI
         {
             _icon.sprite = icon;
             _text.Clear().AppendCompact(value);
-            _value.SetCharArray(_text.Chars, 0, _text.Length);
+            _value.SetText(_text);
             _group.alpha = value > 0 ? 1f : 0.35f;
         }
     }

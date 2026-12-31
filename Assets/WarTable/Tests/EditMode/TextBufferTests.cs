@@ -5,7 +5,7 @@ namespace WarTable.Tests
 {
     public sealed class TextBufferTests
     {
-        private readonly TextBuffer _text = new TextBuffer(4); // small on purpose: covers growth
+        private readonly TextBuffer _text = new TextBuffer(4); // small to cover growing
 
         [TestCase(0, "0")]
         [TestCase(999, "999")]

@@ -2,10 +2,7 @@ using System;
 
 namespace WarTable.Core
 {
-    /// <summary>
-    /// Formats numbers and timers into a reusable char array for TMP_Text.SetCharArray.
-    /// A HUD full of timers updated through string.Format is a steady trickle of garbage.
-    /// </summary>
+    /// <summary>Number formatting for TMP_Text without allocating strings.</summary>
     public sealed class TextBuffer
     {
         public TextBuffer(int capacity = 48)
@@ -40,7 +37,7 @@ namespace WarTable.Core
             return this;
         }
 
-        /// <summary>1234567 -> "1,234,567".</summary>
+        /// <summary>1234567 -> "1,234,567"</summary>
         public TextBuffer AppendInt(long value)
         {
             if (value < 0)
@@ -65,7 +62,7 @@ namespace WarTable.Core
             return this;
         }
 
-        /// <summary>9999 -> "9,999", 12345 -> "12.3K", 4500000 -> "4.5M". Rounds down: never shows more than the player has.</summary>
+        /// <summary>12345 -> "12.3K". Rounds down.</summary>
         public TextBuffer AppendCompact(long value)
         {
             if (value < 0)
@@ -78,7 +75,7 @@ namespace WarTable.Core
             return value < 1_000_000_000 ? AppendTenths(value / 100_000, 'M') : AppendTenths(value / 100_000_000, 'B');
         }
 
-        /// <summary>Rounds up, so that a running timer never reads 0:00.</summary>
+        /// <summary>Rounds up, so a running timer never shows 0:00.</summary>
         public TextBuffer AppendDuration(double seconds)
         {
             var total = (long)Math.Ceiling(Math.Max(0, seconds));

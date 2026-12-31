@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace WarTable.UI
 {
-    /// <summary>Single watcher for resolution, rotation, folding and safe area. Everyone else listens.</summary>
     public static class ScreenShape
     {
         private static Vector2Int _size;
