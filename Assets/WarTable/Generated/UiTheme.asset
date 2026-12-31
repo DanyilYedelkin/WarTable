@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5c644c8ff727c740931493efbe415b1, type: 3}
+  m_Name: UiTheme
+  m_EditorClassIdentifier: WarTable.UI::WarTable.UI.UiTheme
+  Panel: {r: 0.105882354, g: 0.14509805, b: 0.2, a: 0.96862745}
+  PanelRaised: {r: 0.16470589, g: 0.21960784, b: 0.29411766, a: 1}
+  Track: {r: 0.0627451, g: 0.09019608, b: 0.12941177, a: 1}
+  Outline: {r: 0.2901961, g: 0.3647059, b: 0.4627451, a: 1}
+  Scrim: {r: 0.039215688, g: 0.05882353, b: 0.08627451, a: 0.72156864}
+  Text: {r: 0.94509804, g: 0.9254902, b: 0.8745098, a: 1}
+  TextMuted: {r: 0.6392157, g: 0.69411767, b: 0.7607843, a: 1}
+  TextOnAccent: {r: 0.11764706, g: 0.101960786, b: 0.0627451, a: 1}
+  Accent: {r: 0.9411765, g: 0.7607843, b: 0.30980393, a: 1}
+  Player: {r: 0.30980393, g: 0.7647059, b: 0.7058824, a: 1}
+  Enemy: {r: 0.9098039, g: 0.39607844, b: 0.3529412, a: 1}
+  Neutral: {r: 0.84705883, g: 0.8, b: 0.68235296, a: 1}
+  Warning: {r: 0.9490196, g: 0.60784316, b: 0.29411766, a: 1}
+  NodeIcons:
+  - {fileID: 21300000, guid: f8f75bfa0efff594fbf41b1d92ff316e, type: 3}
+  - {fileID: 21300000, guid: be4d0026e01150b4e8dcb2aa182d8f64, type: 3}
+  - {fileID: 21300000, guid: 4c41d2f20d1c9104a8f5b17a81119a33, type: 3}
+  - {fileID: 21300000, guid: d6eb637c70790ea408d13b7a96ab949e, type: 3}
+  - {fileID: 21300000, guid: dc5eba28525e9a04bb5e5d94b86b6958, type: 3}
+  - {fileID: 21300000, guid: 9363e2dae3d0974458b1d795f9a0f2fa, type: 3}
+  TroopIcons:
+  - {fileID: 21300000, guid: 1d2c78facb4d9614ba0de0f7edf5c925, type: 3}
+  - {fileID: 21300000, guid: 85f93c687879708468c62a4e2e4647bb, type: 3}
+  - {fileID: 21300000, guid: cc496cecb9c25f34a8d20f7faece3c17, type: 3}
+  - {fileID: 21300000, guid: 2343299bb879e6d47bdd3c7440af1367, type: 3}
+  ResourceIcons:
+  - {fileID: 21300000, guid: f8f75bfa0efff594fbf41b1d92ff316e, type: 3}
+  - {fileID: 21300000, guid: be4d0026e01150b4e8dcb2aa182d8f64, type: 3}
+  - {fileID: 21300000, guid: 4c41d2f20d1c9104a8f5b17a81119a33, type: 3}
+  - {fileID: 21300000, guid: d6eb637c70790ea408d13b7a96ab949e, type: 3}
+  ShowDuration: 0.24
+  HideDuration: 0.14
+  SlideDistance: 90
+  ReducedMotion: 0

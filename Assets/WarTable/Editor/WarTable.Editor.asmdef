@@ -1,0 +1,15 @@
+{
+    "name": "WarTable.Editor",
+    "rootNamespace": "WarTable.EditorTools",
+    "references": [
+        "WarTable.Core",
+        "WarTable.UI",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "autoReferenced": true
+}

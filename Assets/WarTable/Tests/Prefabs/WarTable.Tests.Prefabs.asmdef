@@ -1,0 +1,22 @@
+{
+    "name": "WarTable.Tests.Prefabs",
+    "rootNamespace": "WarTable.Tests",
+    "references": [
+        "WarTable.Core",
+        "WarTable.UI",
+        "WarTable.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ]
+}

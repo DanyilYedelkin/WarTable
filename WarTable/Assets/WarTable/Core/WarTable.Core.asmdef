@@ -1,0 +1,7 @@
+{
+    "name": "WarTable.Core",
+    "rootNamespace": "WarTable.Core",
+    "references": [],
+    "autoReferenced": false,
+    "noEngineReferences": true
+}
