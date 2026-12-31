@@ -16,7 +16,7 @@ namespace WarTable.Tests
         [Test]
         public void Dispatch_IsVisibleBeforeTheServerAnswers()
         {
-            Assert.That(_client.Dispatch(_target, Strike), Is.EqualTo(DispatchError.None));
+            Assert.That(_client.Dispatch(_target, Strike), Is.EqualTo(OrderError.None));
 
             Assert.That(_client.Marches, Has.Count.EqualTo(1));
             Assert.That(_client.Marches[0].Phase, Is.EqualTo(MarchPhase.Pending));
@@ -31,15 +31,15 @@ namespace WarTable.Tests
         [Test]
         public void Rejection_RollsBackTheOptimisticMarch()
         {
-            var reasons = new List<DispatchError>();
-            _client.DispatchFailed += reasons.Add;
+            var reasons = new List<OrderError>();
+            _client.OrderFailed += reasons.Add;
 
             // another device spends the troops first
             _server.Send(ClientRequest.Dispatch(9999, _target, new Army(450, 0, 0, 0)));
-            Assert.That(_client.Dispatch(_target, Strike), Is.EqualTo(DispatchError.None));
+            Assert.That(_client.Dispatch(_target, Strike), Is.EqualTo(OrderError.None));
             Advance(0.5);
 
-            Assert.That(reasons, Is.EqualTo(new[] { DispatchError.NotEnoughTroops }));
+            Assert.That(reasons, Is.EqualTo(new[] { OrderError.NotEnoughTroops }));
             Assert.That(_client.Marches, Has.Count.EqualTo(1));
             Assert.That(_client.AvailableArmy, Is.EqualTo(StartArmy - new Army(450, 0, 0, 0)));
         }
@@ -130,8 +130,8 @@ namespace WarTable.Tests
         [Test]
         public void OrderThatNeverArrived_IsCancelledWithAMessage()
         {
-            var reasons = new List<DispatchError>();
-            _client.DispatchFailed += reasons.Add;
+            var reasons = new List<OrderError>();
+            _client.OrderFailed += reasons.Add;
             _network.LossRate = 1;
             _client.Dispatch(_target, Strike);
             Advance(60);
@@ -139,7 +139,7 @@ namespace WarTable.Tests
 
             _network.LossRate = 0;
             Advance(3);
-            Assert.That(reasons, Is.EqualTo(new[] { DispatchError.TimedOut }));
+            Assert.That(reasons, Is.EqualTo(new[] { OrderError.TimedOut }));
             Assert.That(_client.Marches, Is.Empty);
             Assert.That(_client.AvailableArmy, Is.EqualTo(StartArmy));
         }
@@ -148,7 +148,7 @@ namespace WarTable.Tests
         public void AcceptedOrderWithLostAnswers_IsNotReportedAsFailed()
         {
             var failures = 0;
-            _client.DispatchFailed += _ => failures++;
+            _client.OrderFailed += _ => failures++;
             _client.Dispatch(_target, Strike);
             Advance(0.12);
             _network.LossRate = 1;
@@ -166,13 +166,13 @@ namespace WarTable.Tests
         {
             Start(new NetworkConditions { Latency = 0.15, Jitter = 0.1, LossRate = 0.35 }, seed);
             var failures = 0;
-            _client.DispatchFailed += _ => failures++;
+            _client.OrderFailed += _ => failures++;
 
             Advance(10);
             var sent = 0;
             for (var i = 0; i < 3; i++)
             {
-                if (_client.Dispatch(_target, new Army(60, 40, 20, 0)) == DispatchError.None) sent++;
+                if (_client.Dispatch(_target, new Army(60, 40, 20, 0)) == OrderError.None) sent++;
                 Advance(0.7);
             }
 
@@ -196,13 +196,13 @@ namespace WarTable.Tests
         [Test]
         public void Validation_StopsBadOrdersLocally()
         {
-            Assert.That(_client.Dispatch(_target, default), Is.EqualTo(DispatchError.EmptyArmy));
-            Assert.That(_client.Dispatch(_target, new Army(501, 0, 0, 0)), Is.EqualTo(DispatchError.NotEnoughTroops));
-            Assert.That(_client.Dispatch(_world.HomeId, Strike), Is.EqualTo(DispatchError.InvalidTarget));
+            Assert.That(_client.Dispatch(_target, default), Is.EqualTo(OrderError.EmptyArmy));
+            Assert.That(_client.Dispatch(_target, new Army(501, 0, 0, 0)), Is.EqualTo(OrderError.NotEnoughTroops));
+            Assert.That(_client.Dispatch(_world.HomeId, Strike), Is.EqualTo(OrderError.InvalidTarget));
 
             for (var i = 0; i < _client.MarchSlots; i++)
-                Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(DispatchError.None));
-            Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(DispatchError.NoFreeSlot));
+                Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(OrderError.None));
+            Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(OrderError.NoFreeSlot));
         }
 
         private static int FindWeakTarget(WorldData world)

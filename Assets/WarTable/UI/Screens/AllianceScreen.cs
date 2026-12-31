@@ -32,9 +32,12 @@ namespace WarTable.UI
         [SerializeField] internal TMP_Text _retryLabel;
         [SerializeField] internal TextField _input;
         [SerializeField] internal Button _sendButton;
-        [Tooltip("Space under the messages: normally, and while the retry button is there.")]
+        [SerializeField] internal ChatRuler _ruler;
+        [SerializeField] internal Button _rallyButton;
+        [SerializeField] internal TMP_Text _rallyLabel;
+        [Tooltip("Space under the messages without the optional buttons, and the space each of them takes.")]
         [SerializeField] internal float _chatBottom;
-        [SerializeField] internal float _chatBottomWithRetry;
+        [SerializeField] internal float _optionalButtonHeight;
 
         private bool _wasTyping;
 
@@ -42,6 +45,7 @@ namespace WarTable.UI
         public event Action TopClicked;
         public event Action FindMeClicked;
         public event Action RetryClicked;
+        public event Action RallyClicked;
         public event Action<string> MessageEntered;
 
         public AllianceTab Tab { get; private set; }
@@ -54,6 +58,7 @@ namespace WarTable.UI
             _topButton.onClick.AddListener(() => TopClicked?.Invoke());
             _findMeButton.onClick.AddListener(() => FindMeClicked?.Invoke());
             _retryButton.onClick.AddListener(() => RetryClicked?.Invoke());
+            _rallyButton.onClick.AddListener(() => RallyClicked?.Invoke());
             _sendButton.onClick.AddListener(() => MessageEntered?.Invoke(_input.text));
             _input.onSubmit.AddListener(OnSubmit);
             // selecting with a gamepad must not open the on-screen keyboard
@@ -75,8 +80,37 @@ namespace WarTable.UI
         {
             _retryButton.gameObject.SetActive(count > 0);
             if (count > 0) _retryLabel.text = Loc.Format("chat.retry", count);
+            StackOptionalButtons();
+        }
+
+        /// <param name="title">Null if there is no active rally.</param>
+        public void SetRally(string title)
+        {
+            _rallyButton.gameObject.SetActive(title != null);
+            if (title != null) _rallyLabel.text = title;
+            StackOptionalButtons();
+        }
+
+        private void StackOptionalButtons()
+        {
+            var bottom = _chatBottom;
+            bottom = PlaceOptional(_retryButton, bottom);
+            bottom = PlaceOptional(_rallyButton, bottom);
             var frame = (RectTransform)_chat.transform;
-            frame.offsetMin = new Vector2(frame.offsetMin.x, count > 0 ? _chatBottomWithRetry : _chatBottom);
+            frame.offsetMin = new Vector2(frame.offsetMin.x, bottom);
+
+            // automatic navigation jumps from Send straight to the close button
+            var above = _retryButton.gameObject.activeSelf ? _retryButton : _rallyButton.gameObject.activeSelf ? _rallyButton : _chatTab;
+            _input.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = above, selectOnRight = _sendButton };
+            _sendButton.navigation = new Navigation { mode = Navigation.Mode.Explicit, selectOnUp = above, selectOnLeft = _input };
+        }
+
+        private float PlaceOptional(Button button, float bottom)
+        {
+            if (!button.gameObject.activeSelf) return bottom;
+            var rect = (RectTransform)button.transform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, bottom);
+            return bottom + _optionalButtonHeight;
         }
 
         public void ClearInput() => _input.text = string.Empty;

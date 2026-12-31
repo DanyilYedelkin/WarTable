@@ -1,10 +1,10 @@
 # War Table
 
-UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a target on the map, send an army, read the battle report and chat with an alliance. The server is simulated in the same process, and its network can be broken from inside the game.
+UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a target on the map, send an army, read the battle report, and chat and rally with an alliance. The server is simulated in the same process, and its network can be broken from inside the game.
 
 ## Running
 
-1. Open the project in Unity 6000.3 (tested on 6000.3.31f1). If Unity asks to enable the Input System backend, accept and let it restart.
+1. Open the project in Unity 6000.7 (tested on 6000.7.1f1). If Unity asks to enable the Input System backend, accept and let it restart.
 2. Run `War Table > Build Project`. It generates the sprites, prefabs and the scene. Run it again after pulling changes to `Assets/WarTable/Editor` or to serialized fields of the views.
 3. Press Play.
 
@@ -17,11 +17,11 @@ UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a ta
 | Scroll alliance lists | drag, wheel | right stick | Page Up / Page Down |
 | Back | | B | Esc |
 
-The button with the signal icon opens Net Lab, where you can disconnect, add latency or drop packets. Try sending an army or a chat message with 60% loss, or going offline while an army is on its way.
+The button with the signal icon opens Net Lab, where you can disconnect, add latency or drop packets. Try sending an army or a chat message with 60% loss, or going offline while an army is on its way. Net Lab also has a performance panel and a switch that raises the map from 520 to 5,000 points.
 
 ## Code
 
-- `Core`: game rules, client state, fake server, map camera, marker clustering, list virtualization. Doesn't reference UnityEngine.
+- `Core`: game rules, client state, simulated server, map camera, marker clustering, list virtualization. Doesn't reference UnityEngine.
 - `UI`: views are MonoBehaviours that only display data, presenters are plain classes. `AppRoot` creates them and has the main `Update`.
 - `Editor`: generates the art, prefabs and scene, and validates the prefabs.
 - `Tests`: EditMode tests.
@@ -36,7 +36,13 @@ Every state change is sent as the whole player state. That is fine for a state t
 
 ### Lists
 
-The alliance ranking has 10,000 members, and only the visible rows plus two on each side exist as objects. The chat uses the same list. Row height is fixed, which keeps the math simple and makes jumping to any rank immediate, but it also means chat messages need a length limit.
+The alliance ranking has 10,000 members, and only the visible rows plus two on each side exist as objects. The chat uses the same list with rows of different heights. The list stores the top of every row, so it can jump to any row directly and finds the visible ones with a binary search. The cost is that all tops are recalculated when the number of rows changes.
+
+### Rallies
+
+A rally is a joint attack. Open a stronghold, press Rally, choose troops and a gathering time, and simulated members join until it leaves. Members also start their own, and you can join those from the card in the alliance chat. Losses are split by the troops each member brought, loot by what their survivors can carry.
+
+Starting, joining, leaving and cancelling are requests like any other, with the same keys, retries and snapshots. The client allows one unanswered request per rally, because with packet loss a "leave" could otherwise arrive before the "join" it cancels.
 
 ### Prefabs
 
@@ -44,9 +50,31 @@ Prefabs are built from code, and references are assigned directly to `internal` 
 
 `War Table > Validate UI` looks for missing references, unnecessary raycast targets, small touch areas and text that isn't localized.
 
+## Performance
+
+Measured on a PC, not on a phone: Ryzen 7 5800H, RTX 3070 Laptop, 2400x1080, Unity 6000.7.1f1, Windows IL2CPP development build, no frame limit. Each number is the median of three runs with 1,500 frames per scenario. The last column is the map with 5,000 points.
+
+| | Before | After | 5,000 points |
+|---|---|---|---|
+| Texture memory, MB | 106 | 7 | 7 |
+| Total memory after loading, MB | 400 | 302 | 307 |
+| GPU, map at rest, ms | 0.18 | 0.10 | 0.26 |
+| CPU, moving the map, median / worst, ms | 0.71 / 2.7 | 0.73 / 2.9 | 1.76 / 3.7 |
+| CPU, zooming, median / worst, ms | 0.53 / 10.9 | 0.52 / 6.1 | 1.20 / 13.6 |
+| CPU, zooming, 99th percentile, ms | 1.9 | 2.2 | 8.9 |
+| CPU, rally and chat messages arriving, worst, ms | 8.3 | 3.1 | 4.4 |
+| CPU, first opening of the chat, ms | 3.7 | 6.7 | 5.6 |
+
+- The camera only clears the screen, but it had an HDR buffer with MSAA. Turning both off freed about 100 MB.
+- Zooming out used to create all missing markers in one frame. Now it creates up to six per frame, so the worst frame is shorter, but a few more frames do some work.
+- A closed chat no longer fills its rows for every message. In exchange the first opening takes longer.
+- After two seconds without input or movement the game renders every second frame. Input is still read 60 times per second.
+
+Moving the map and scrolling the lists didn't get faster. They already ran without allocations in at least 95% of frames, and two tests now check that moving the markers and recycling the rows of the ranking don't start to allocate.
+
 ## Tests
 
-In Unity: `Window > General > Test Runner > EditMode`. The prefab test needs `Build Project` to have been run.
+In Unity: `Window > General > Test Runner > EditMode`. The prefab and allocation tests need `Build Project` to have been run.
 
 The `Core` tests also run without Unity:
 
@@ -57,5 +85,6 @@ dotnet test Tools/CoreTests
 ## Limitations
 
 - March timers assume that the client and the server share a clock.
+- Members send troops to a rally instantly, and their bases aren't on the map.
 - The ranking is generated from a seed and doesn't change while playing.
 - No sound, saved progress or second language.

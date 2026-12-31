@@ -33,6 +33,8 @@ namespace WarTable.UI
 
         private static readonly List<Entry> Entries = new List<Entry>(64);
 
+        public static bool IsPlaying => Entries.Count > 0;
+
         public static void Alpha(CanvasGroup target, float from, float to, float duration, float delay = 0, Action done = null) =>
             Add(target, Channel.Alpha, new Vector2(from, 0), new Vector2(to, 0), duration, delay, done);
 

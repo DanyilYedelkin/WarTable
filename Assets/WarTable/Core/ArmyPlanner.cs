@@ -4,12 +4,12 @@ namespace WarTable.Core
     {
         private const int Steps = 20;
 
-        public static Army Recommend(Army available, Army garrison)
+        public static Army Recommend(Army available, Army garrison, Army allies = default)
         {
             for (var step = 1; step < Steps; step++)
             {
                 var candidate = Share(available, step, Steps);
-                if (!candidate.IsEmpty && Combat.Predict(candidate, garrison) >= Forecast.Favourable) return candidate;
+                if (!candidate.IsEmpty && Combat.Predict(candidate + allies, garrison) >= Forecast.Favourable) return candidate;
             }
             return available;
         }

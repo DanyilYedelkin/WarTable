@@ -16,6 +16,8 @@ namespace WarTable.UI
             for (var i = 0; i < prewarm; i++) Release(Object.Instantiate(prefab, parent));
         }
 
+        public bool IsEmpty => _free.Count == 0;
+
         public T Get()
         {
             var item = _free.Count > 0 ? _free.Pop() : Object.Instantiate(_prefab, _parent);

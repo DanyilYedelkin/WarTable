@@ -93,6 +93,14 @@ namespace WarTable.Core
             return Append(':').Append((char)('0' + total % 60 / 10)).Append((char)('0' + total % 60 % 10));
         }
 
+        /// <summary>16.68 -> "16.7"</summary>
+        public TextBuffer AppendDecimal(double value)
+        {
+            var tenths = (long)Math.Round(Math.Abs(value) * 10);
+            if (value < 0 && tenths > 0) Append('-');
+            return AppendInt(tenths / 10).Append('.').Append((char)('0' + tenths % 10));
+        }
+
         public override string ToString() => new string(Chars, 0, Length);
 
         private TextBuffer AppendTenths(long tenths, char suffix)

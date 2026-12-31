@@ -11,7 +11,9 @@ namespace WarTable.UI
         [SerializeField] internal Image _banner;
         [SerializeField] internal TMP_Text _result;
         [SerializeField] internal TMP_Text _subtitle;
+        [SerializeField] internal TMP_Text _oursCaption;
         [SerializeField] internal LossRow[] _rows;
+        [SerializeField] internal TMP_Text _lootCaption;
         [SerializeField] internal StatCell[] _loot;
         [SerializeField] internal Button _olderButton;
         [SerializeField] internal Button _newerButton;
@@ -35,6 +37,10 @@ namespace WarTable.UI
             _banner.color = report.Victory ? _theme.Player : _theme.Enemy;
             _result.text = Loc.Get(report.Victory ? "report.victory" : "report.defeat");
             _subtitle.text = Loc.NodeTitle(node);
+            _oursCaption.text = Loc.Get(report.IsShared ? "report.alliance" : "report.ours");
+            _lootCaption.text = report.IsShared
+                ? Loc.Format("report.share", report.OwnLosses.Total.ToString("N0"), report.OwnArmy.Total.ToString("N0"))
+                : Loc.Get("report.loot");
 
             var scale = 1;
             for (var i = 0; i < Troops.TypeCount; i++)

@@ -11,13 +11,16 @@ namespace WarTable.Core
         public readonly long Key;
         public readonly int AuthorId;
         public readonly string Text;
+        /// <summary>0 for a plain text message.</summary>
+        public readonly long RallyId;
 
-        public ChatMessage(long id, long key, int authorId, string text)
+        public ChatMessage(long id, long key, int authorId, string text, long rallyId = 0)
         {
             Id = id;
             Key = key;
             AuthorId = authorId;
             Text = text;
+            RallyId = rallyId;
         }
     }
 

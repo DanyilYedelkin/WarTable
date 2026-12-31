@@ -2,19 +2,24 @@ using System;
 
 namespace WarTable.Core
 {
-    public enum DispatchError
+    public enum OrderError
     {
         None,
         EmptyArmy,
         NotEnoughTroops,
         NoFreeSlot,
         InvalidTarget,
-        TimedOut
+        TimedOut,
+        TooLate,
+        InProgress
     }
 
     public enum RequestKind
     {
         Dispatch,
+        StartRally,
+        JoinRally,
+        LeaveRally,
         Chat,
         Snapshot
     }
@@ -26,22 +31,38 @@ namespace WarTable.Core
         public readonly int NodeId;
         public readonly Army Army;
         public readonly string Text;
+        public readonly long RallyId;
+        public readonly int GatherSeconds;
 
-        private ClientRequest(RequestKind kind, long key, int nodeId, Army army, string text)
+        private ClientRequest(RequestKind kind, long key = 0, int nodeId = 0, Army army = default, string text = null,
+            long rallyId = 0, int gatherSeconds = 0)
         {
             Kind = kind;
             Key = key;
             NodeId = nodeId;
             Army = army;
             Text = text;
+            RallyId = rallyId;
+            GatherSeconds = gatherSeconds;
         }
 
         public static ClientRequest Dispatch(long key, int nodeId, Army army) =>
-            new ClientRequest(RequestKind.Dispatch, key, nodeId, army, null);
+            new ClientRequest(RequestKind.Dispatch, key, nodeId, army);
 
-        public static ClientRequest Chat(long key, string text) => new ClientRequest(RequestKind.Chat, key, 0, default, text);
+        /// <summary>The key becomes the id of the rally.</summary>
+        public static ClientRequest StartRally(long key, int nodeId, Army army, int gatherSeconds) =>
+            new ClientRequest(RequestKind.StartRally, key, nodeId, army, rallyId: key, gatherSeconds: gatherSeconds);
 
-        public static ClientRequest Snapshot() => new ClientRequest(RequestKind.Snapshot, 0, 0, default, null);
+        public static ClientRequest JoinRally(long key, long rallyId, Army army) =>
+            new ClientRequest(RequestKind.JoinRally, key, army: army, rallyId: rallyId);
+
+        /// <summary>Cancels the rally if the leader leaves.</summary>
+        public static ClientRequest LeaveRally(long key, long rallyId) =>
+            new ClientRequest(RequestKind.LeaveRally, key, rallyId: rallyId);
+
+        public static ClientRequest Chat(long key, string text) => new ClientRequest(RequestKind.Chat, key, text: text);
+
+        public static ClientRequest Snapshot() => new ClientRequest(RequestKind.Snapshot);
     }
 
     public sealed class PlayerState
@@ -49,13 +70,15 @@ namespace WarTable.Core
         public readonly Army Army;
         public readonly ResourceBundle Resources;
         public readonly March[] Marches;
+        public readonly Rally[] Rallies;
         public readonly int MarchSlots;
 
-        public PlayerState(Army army, ResourceBundle resources, March[] marches, int marchSlots)
+        public PlayerState(Army army, ResourceBundle resources, March[] marches, Rally[] rallies, int marchSlots)
         {
             Army = army;
             Resources = resources;
             Marches = marches;
+            Rallies = rallies;
             MarchSlots = marchSlots;
         }
     }
@@ -64,9 +87,10 @@ namespace WarTable.Core
     {
         /// <summary>Carries the latest sequence number, so losing the last message is noticed too.</summary>
         Heartbeat,
-        DispatchResult,
+        OrderResult,
         BattleFinished,
         MarchReturned,
+        RallyChanged,
         ChatPosted,
         Snapshot
     }
@@ -77,9 +101,9 @@ namespace WarTable.Core
         public long Sequence;
         public PlayerState State;
 
-        // DispatchResult, ChatPosted
+        // OrderResult, ChatPosted
         public long Key;
-        public DispatchError Error;
+        public OrderError Error;
 
         // BattleFinished
         public MapNode Node;

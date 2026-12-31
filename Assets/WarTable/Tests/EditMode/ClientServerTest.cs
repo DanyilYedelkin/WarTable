@@ -18,11 +18,11 @@ namespace WarTable.Tests
 
         protected static NetworkConditions GoodNetwork() => new NetworkConditions { Latency = 0.1, Jitter = 0 };
 
-        protected void Start(NetworkConditions network, int seed, AllianceRoster roster = null)
+        protected void Start(NetworkConditions network, int seed, AllianceRoster roster = null, double memberRallyInterval = 0)
         {
             _now = 0;
             _network = network;
-            _server = new FakeServer(_world, StartArmy, default, _network, seed, roster);
+            _server = new FakeServer(_world, StartArmy, default, _network, seed, roster, memberRallyInterval);
             _client = new GameClient(_server, _world);
             _client.Connect(_now);
             Advance(1);

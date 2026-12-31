@@ -11,6 +11,7 @@ namespace WarTable.UI
         private const float MarkerCell = 118f;
         private const float MarkerMargin = 90f;
         private const float TapRadius = 74f;
+        private const int MaxCreatedPerFrame = 6;
 
         private static readonly ProfilerMarker RefreshMarker = new ProfilerMarker("WarTable.Map.RefreshMarkers");
         private static readonly ProfilerMarker MarchesMarker = new ProfilerMarker("WarTable.Map.Marches");
@@ -44,6 +45,7 @@ namespace WarTable.UI
         private int _seenVersion = -1;
         private float _drawnZoom;
         private bool _dataDirty = true;
+        private bool _hasMissingMarkers;
         private int _stamp;
         private int _selectedId = -1;
 
@@ -117,7 +119,7 @@ namespace WarTable.UI
             _reticle.alpha = GameInput.IsNavigating ? 1 : 0;
 
             var zoomChanged = _drawnZoom != _viewport.Zoom;
-            if (_seenVersion != _viewport.Version || _dataDirty)
+            if (_seenVersion != _viewport.Version || _dataDirty || _hasMissingMarkers)
             {
                 using (RefreshMarker.Auto())
                 {
@@ -177,6 +179,8 @@ namespace WarTable.UI
         {
             _clusterer.CollectVisible(_nodes, _viewport, MarkerMargin, _visible);
             _stamp++;
+            _hasMissingMarkers = false;
+            var created = 0;
 
             for (var i = 0; i < _visible.Count; i++)
             {
@@ -184,6 +188,11 @@ namespace WarTable.UI
                 var isNew = !_markers.TryGetValue(info.Key, out var marker);
                 if (isNew)
                 {
+                    if (_markerPool.IsEmpty && ++created > MaxCreatedPerFrame)
+                    {
+                        _hasMissingMarkers = true; // the rest appears in the next frames
+                        continue;
+                    }
                     marker = _markerPool.Get();
                     _markers.Add(info.Key, marker);
                     marker.Appear();

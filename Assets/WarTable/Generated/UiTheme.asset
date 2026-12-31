@@ -23,6 +23,7 @@ MonoBehaviour:
   Accent: {r: 0.9411765, g: 0.7607843, b: 0.30980393, a: 1}
   Player: {r: 0.30980393, g: 0.7647059, b: 0.7058824, a: 1}
   Enemy: {r: 0.9098039, g: 0.39607844, b: 0.3529412, a: 1}
+  Ally: {r: 0.49803922, g: 0.6627451, b: 0.9411765, a: 1}
   Neutral: {r: 0.84705883, g: 0.8, b: 0.68235296, a: 1}
   Warning: {r: 0.9490196, g: 0.60784316, b: 0.29411766, a: 1}
   NodeIcons:
@@ -42,6 +43,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: be4d0026e01150b4e8dcb2aa182d8f64, type: 3}
   - {fileID: 21300000, guid: 4c41d2f20d1c9104a8f5b17a81119a33, type: 3}
   - {fileID: 21300000, guid: d6eb637c70790ea408d13b7a96ab949e, type: 3}
+  RallyIcon: {fileID: 21300000, guid: 4886187c9e349c04f948e0e876bc75b4, type: 3}
   ShowDuration: 0.24
   HideDuration: 0.14
   SlideDistance: 90

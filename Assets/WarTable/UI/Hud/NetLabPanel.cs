@@ -12,6 +12,8 @@ namespace WarTable.UI
         [SerializeField] internal Slider _loss;
         [SerializeField] internal TMP_Text _latencyValue;
         [SerializeField] internal TMP_Text _lossValue;
+        [SerializeField] internal Toggle _performance;
+        [SerializeField] internal Toggle _largeMap;
 
         public void Bind(NetworkConditions network)
         {

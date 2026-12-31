@@ -14,7 +14,7 @@ namespace WarTable.EditorTools
         private const float ButtonSize = 120;
         private const float WideScreenWidth = 1120;
         private const float RankRowHeight = 96;
-        private const float ChatRowHeight = 168;
+        private const float ModalStrip = 96; // free space above modal screens in landscape, for toasts
 
         private readonly UiKit _kit;
         private readonly string _folder;
@@ -124,6 +124,7 @@ namespace WarTable.EditorTools
             view._allianceButton.Rect().At(0, 0, Edge + 272, Edge, ButtonSize, ButtonSize);
             view._allianceBadge = Badge(view._allianceButton.transform);
             view._toast = Toast(safe);
+            view._performance = Performance(safe);
             return Save(view);
         }
 
@@ -131,7 +132,7 @@ namespace WarTable.EditorTools
         {
             var view = Screen<TargetSheet>("TargetSheet", 20, modal: false,
                 portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, 612),
-                landscape: Placement(1, 0, 1, 0, 1, 0, -Edge * 2 - ButtonSize, Edge, 800, 612));
+                landscape: Placement(1, 0, 1, 0, 1, 0, -Edge * 2 - ButtonSize, Edge, 900, 612));
             var body = view._body;
 
             _kit.Image(body, "Plate", "hex", Theme.Track).rectTransform.At(0, 1, 28, -24, 124, 124);
@@ -149,10 +150,13 @@ namespace WarTable.EditorTools
             Caption(body, "target.loot", 304);
             view._loot = _kit.StatRow(body, "Loot", 346, 28, 4);
 
-            view._attackButton = _kit.Button(body, "Attack", Theme.Accent);
-            view._attackButton.Rect().Bottom(28, 28, 28, ButtonSize);
-            view._attackLabel = _kit.Text(view._attackButton.transform, "Label", 42, Theme.TextOnAccent, TextAlignmentOptions.Center, true);
-            view._attackLabel.rectTransform.Fill(16, 0, 16, 0);
+            var actions = UiKit.Node(body, "Actions").Bottom(28, 28, 28, ButtonSize);
+            view._attackButton = _kit.Button(actions, "Attack", Theme.Accent);
+            view._attackButton.Rect().Column(0, 2, 12);
+            view._attackLabel = ButtonText(view._attackButton, 42, Theme.TextOnAccent);
+            view._rallyButton = _kit.Button(actions, "Rally", Theme.PanelRaised);
+            view._rallyButton.Rect().Column(1, 2, 12);
+            view._rallyLabel = ButtonText(view._rallyButton, 38, Theme.Text);
             view._firstSelected = view._attackButton;
             return Save(view);
         }
@@ -190,15 +194,34 @@ namespace WarTable.EditorTools
             view._balance = _kit.Bar(body, "Balance", Theme.Track, Theme.Player);
             view._balance.Rect().Top(32, 32, 762, 24);
 
-            _kit.Image(body, "ClockIcon", "clock", Theme.TextMuted).rectTransform.At(0, 0, 32, 64, 48, 48);
-            view._travelTime = _kit.Text(body, "TravelTime", 38, Theme.Text, TextAlignmentOptions.Left, true);
+            var travel = UiKit.Node(body, "TravelInfo").Fill();
+            view._travelInfo = travel.gameObject;
+            _kit.Image(travel, "ClockIcon", "clock", Theme.TextMuted).rectTransform.At(0, 0, 32, 64, 48, 48);
+            view._travelTime = _kit.Text(travel, "TravelTime", 38, Theme.Text, TextAlignmentOptions.Left, true);
             view._travelTime.rectTransform.At(0, 0, 94, 60, 130, 56);
-            _kit.Image(body, "SackIcon", "sack", Theme.TextMuted).rectTransform.At(0, 0, 240, 64, 48, 48);
-            view._carry = _kit.Text(body, "Carry", 38, Theme.Text, TextAlignmentOptions.Left, true);
+            _kit.Image(travel, "SackIcon", "sack", Theme.TextMuted).rectTransform.At(0, 0, 240, 64, 48, 48);
+            view._carry = _kit.Text(travel, "Carry", 38, Theme.Text, TextAlignmentOptions.Left, true);
             view._carry.rectTransform.At(0, 0, 302, 60, 150, 56);
 
-            view._sendButton = _kit.TextButton(body, "Send", "dispatch.send", primary: true);
+            var gather = UiKit.Node(body, "GatherPicker").At(0, 0, 28, 28, 500, ButtonSize);
+            view._gatherPicker = gather.gameObject;
+            _kit.Image(gather, "ClockIcon", "clock", Theme.TextMuted).rectTransform.Left(4, 48, 48);
+            view._gatherButtons = new Button[RallyRules.GatherSeconds.Length];
+            view._gatherLabels = new TMP_Text[view._gatherButtons.Length];
+            view._gatherMarks = new GameObject[view._gatherButtons.Length];
+            for (var i = 0; i < view._gatherButtons.Length; i++)
+            {
+                var button = _kit.Button(gather, "Time" + i, Theme.PanelRaised);
+                button.Rect().Left(68 + i * 144, 134, ButtonSize);
+                view._gatherButtons[i] = button;
+                view._gatherLabels[i] = ButtonText(button, 34, Theme.Text);
+                view._gatherMarks[i] = SelectionMark(button);
+            }
+            gather.gameObject.SetActive(false);
+
+            view._sendButton = _kit.Button(body, "Send", Theme.Accent);
             view._sendButton.Rect().At(1, 0, -28, 28, 460, ButtonSize);
+            view._sendLabel = ButtonText(view._sendButton, 42, Theme.TextOnAccent);
             view._firstSelected = view._sendButton;
             return Save(view);
         }
@@ -216,7 +239,8 @@ namespace WarTable.EditorTools
             view._subtitle = _kit.Text(view._banner.transform, "Subtitle", 34, Theme.TextOnAccent, TextAlignmentOptions.Right);
             view._subtitle.rectTransform.Fill(330, 0, 28, 0);
 
-            _kit.Label(body, "report.ours", 30, Theme.TextMuted, TextAlignmentOptions.Left).rectTransform.At(0, 1, 32, -156, 400, 42);
+            view._oursCaption = _kit.Text(body, "Ours", 30, Theme.TextMuted, TextAlignmentOptions.Left);
+            view._oursCaption.rectTransform.At(0, 1, 32, -156, 400, 42);
             _kit.Label(body, "report.theirs", 30, Theme.TextMuted, TextAlignmentOptions.Right).rectTransform.At(1, 1, -32, -156, 400, 42);
             view._rows = new LossRow[4];
             for (var i = 0; i < 4; i++)
@@ -225,7 +249,8 @@ namespace WarTable.EditorTools
                 view._rows[i].Rect().Top(32, 32, 206 + i * 102, 92);
             }
 
-            Caption(body, "report.loot", 630);
+            view._lootCaption = _kit.Text(body, "LootCaption", 30, Theme.TextMuted, TextAlignmentOptions.Left);
+            view._lootCaption.rectTransform.Top(32, 32, 630, 40);
             view._loot = _kit.StatRow(body, "Loot", 674, 28, 4);
 
             view._olderButton = _kit.IconButton(body, "Older", "left");
@@ -243,21 +268,21 @@ namespace WarTable.EditorTools
         public AllianceScreen Alliance()
         {
             const float footer = ButtonSize + 16;
-            const float retry = 100;
+            const float optional = 100;
             var rankRow = RankRow();
             var chatRow = ChatRow();
             var view = Screen<AllianceScreen>("AllianceScreen", 23, modal: true,
                 portrait: Placement(0, 0, 1, 1, 0.5f, 0, 0, Edge, -Edge * 2, -Edge - 220),
-                landscape: Placement(0.5f, 0, 0.5f, 1, 0.5f, 0.5f, 0, 0, WideScreenWidth, -Edge * 2));
+                landscape: Placement(0.5f, 0, 0.5f, 1, 0.5f, 0, 0, Edge, WideScreenWidth, -Edge - ModalStrip));
             var body = view._body;
 
             var tabs = UiKit.Node(body, "Tabs").Top(28, 144, 20, 104);
             view._rankingTab = _kit.TextButton(tabs, "RankingTab", "alliance.ranking");
             view._rankingTab.Rect().Column(0, 2, 12);
-            view._rankingMark = TabMark(view._rankingTab);
+            view._rankingMark = SelectionMark(view._rankingTab);
             view._chatTab = _kit.TextButton(tabs, "ChatTab", "alliance.chat");
             view._chatTab.Rect().Column(1, 2, 12);
-            view._chatMark = TabMark(view._chatTab);
+            view._chatMark = SelectionMark(view._chatTab);
 
             var ranking = UiKit.Node(body, "Ranking").Fill(28, 28, 28, 144);
             view._rankingPanel = ranking.gameObject;
@@ -272,19 +297,26 @@ namespace WarTable.EditorTools
 
             var chat = UiKit.Node(body, "Chat").Fill(28, 28, 28, 144);
             view._chatPanel = chat.gameObject;
-            view._chat = _kit.List(chat, "Messages", chatRow, ChatRowHeight);
+            view._chat = _kit.List(chat, "Messages", chatRow, UI.ChatRow.MinHeight);
             view._chatBottom = footer;
-            view._chatBottomWithRetry = footer + retry + 12;
+            view._optionalButtonHeight = optional + 12;
             view._chat.Rect().Fill(0, view._chatBottom, 0, 0);
             view._retryButton = _kit.Button(chat, "Retry", Theme.PanelRaised);
-            view._retryButton.Rect().Bottom(0, 0, footer, retry);
-            view._retryLabel = _kit.Text(view._retryButton.transform, "Label", 34, Theme.Enemy, TextAlignmentOptions.Center, true);
-            view._retryLabel.rectTransform.Fill(16, 0, 16, 0);
+            view._retryButton.Rect().Bottom(0, 0, footer, optional);
+            view._retryLabel = ButtonText(view._retryButton, 34, Theme.Enemy);
+            view._rallyButton = _kit.Button(chat, "Rally", Theme.PanelRaised);
+            view._rallyButton.Rect().Bottom(0, 0, footer, optional);
+            view._rallyLabel = ButtonText(view._rallyButton, 34, Theme.Ally);
             view._input = _kit.InputField(chat, "Input", "chat.placeholder", ChatRules.MaxLength);
             view._input.Rect().Bottom(0, 252, 0, ButtonSize);
             view._sendButton = _kit.TextButton(chat, "Send", "chat.send", primary: true);
             view._sendButton.Rect().At(1, 0, 0, 0, 240, ButtonSize);
             chat.gameObject.SetActive(false);
+
+            var ruler = ChatText(body, "Ruler");
+            ruler.enabled = false;
+            view._ruler = ruler.gameObject.AddComponent<ChatRuler>();
+            view._ruler._text = ruler;
 
             view._firstSelected = view._rankingTab;
             return Save(view);
@@ -409,23 +441,76 @@ namespace WarTable.EditorTools
 
         private ChatRow ChatRow()
         {
-            var root = UiKit.Node(null, "ChatRow").Top(0, 0, 0, ChatRowHeight);
+            var root = UiKit.Node(null, "ChatRow").Top(0, 0, 0, UI.ChatRow.MinHeight);
             var view = root.gameObject.AddComponent<ChatRow>();
             view._theme = Theme;
             var bubble = _kit.Image(root, "Bubble", "panel", Theme.PanelRaised);
-            view._bubble = bubble.rectTransform.Fill(0, 5, 0, 5);
+            view._bubble = bubble.rectTransform.Fill(0, UI.ChatRow.Gap, 0, UI.ChatRow.Gap);
             view._author = _kit.Text(bubble.transform, "Author", 28, Theme.Accent, TextAlignmentOptions.Left, true);
-            view._author.rectTransform.Top(24, 280, 8, 38);
+            view._author.rectTransform.Top(UI.ChatRow.SidePadding, 280, 8, 38);
             view._status = _kit.Text(bubble.transform, "Status", 28, Theme.TextMuted, TextAlignmentOptions.Right);
             view._status.rectTransform.At(1, 1, -24, -8, 240, 38);
-            view._text = _kit.Text(bubble.transform, "Text", 30, Theme.Text, TextAlignmentOptions.TopLeft);
-            view._text.rectTransform.Fill(24, 4, 24, 46);
-            view._text.textWrappingMode = TextWrappingModes.Normal;
-            view._text.richText = false; // no tags from player input
+            view._text = ChatText(bubble.transform, "Text");
+            view._text.rectTransform.Fill(UI.ChatRow.SidePadding, 0, UI.ChatRow.SidePadding, UI.ChatRow.TextTop);
+            view._card = RallyCard(bubble.transform);
             return Save(view);
         }
 
-        private GameObject TabMark(Button tab)
+        private TMP_Text ChatText(Transform parent, string name)
+        {
+            var text = _kit.Text(parent, name, 30, Theme.Text, TextAlignmentOptions.TopLeft);
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.richText = false; // no tags from player input
+            return text;
+        }
+
+        private RallyCard RallyCard(Transform parent)
+        {
+            const float actionWidth = 280;
+            var root = RowButton(parent, "RallyCard");
+            root.Rect().Fill(UI.ChatRow.SidePadding, UI.ChatRow.TextBottom, UI.ChatRow.SidePadding, UI.ChatRow.TextTop);
+            var view = root.gameObject.AddComponent<RallyCard>();
+            view._theme = Theme;
+            view._openButton = root;
+            view._title = _kit.Text(root.transform, "Title", 34, Theme.Text, TextAlignmentOptions.Left, true);
+            view._title.rectTransform.Top(0, 0, 0, 44);
+            view._status = _kit.Text(root.transform, "Status", 30, Theme.TextMuted, TextAlignmentOptions.Left);
+            view._status.rectTransform.Top(0, actionWidth, 46, 40);
+            view._members = _kit.Text(root.transform, "Members", 30, Theme.TextMuted, TextAlignmentOptions.Right);
+            view._members.rectTransform.At(1, 1, 0, -46, actionWidth, 40);
+
+            var power = UiKit.Node(root.transform, "Power").Bottom(0, actionWidth + 24, 8, 80);
+            view._power = power.gameObject;
+            view._ourPower = _kit.Text(power, "Ours", 30, Theme.Text, TextAlignmentOptions.Left, true);
+            view._ourPower.rectTransform.Top(0, 0, 0, 40);
+            view._theirPower = _kit.Text(power, "Theirs", 30, Theme.Text, TextAlignmentOptions.Right, true);
+            view._theirPower.rectTransform.Top(0, 0, 0, 40);
+            view._balance = _kit.Bar(power, "Balance", Theme.Track, Theme.Player);
+            view._balance.Rect().Bottom(0, 0, 8, 22);
+
+            view._actionButton = RowButton(root.transform, "Action", Theme.Track);
+            view._actionButton.Rect().At(1, 0, 0, 0, actionWidth, 100);
+            view._actionLabel = ButtonText(view._actionButton, 34, Theme.Text);
+            return view;
+        }
+
+        /// <summary>Rows are recycled, so gamepad focus must never land on them.</summary>
+        private Button RowButton(Transform parent, string name, Color? color = null)
+        {
+            var button = _kit.Button(parent, name, color ?? Theme.PanelRaised);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
+        }
+
+        private TMP_Text ButtonText(Button button, float size, Color color)
+        {
+            var text = _kit.Text(button.transform, "Label", size, color, TextAlignmentOptions.Center, true);
+            text.rectTransform.Fill(16, 0, 16, 0);
+            return text;
+        }
+
+        private GameObject SelectionMark(Button tab)
         {
             var mark = _kit.Image(tab.transform, "Mark", "bar", Theme.Accent);
             mark.rectTransform.Bottom(24, 24, 6, 8);
@@ -478,45 +563,92 @@ namespace WarTable.EditorTools
 
         private NetLabPanel NetLab(Transform parent)
         {
-            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, Edge + 136, 640, 440);
+            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, Edge + 136, 860, 440);
             _kit.Panel(root, "Panel");
             var view = root.gameObject.AddComponent<NetLabPanel>();
             _kit.Label(root, "net.title", 38, Theme.Text, TextAlignmentOptions.Left, true).rectTransform.Top(28, 28, 20, 52);
 
-            _kit.Label(root, "net.disconnect", 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(28, 150, 84, 100);
-            view._offline = _kit.Toggle(root, "Offline");
-            view._offline.Rect().At(1, 1, -28, -84, 100, 100);
-
-            view._latencyValue = LabSlider(root, "net.latency", 196, 1500, out view._latency);
-            view._lossValue = LabSlider(root, "net.loss", 312, 60, out view._loss);
+            var network = UiKit.Node(root, "Network").Fill(28, 0, 440, 84);
+            view._offline = LabToggle(network, "Offline", "net.disconnect", 0);
+            view._latencyValue = LabSlider(network, "net.latency", 112, 1500, out view._latency);
+            view._lossValue = LabSlider(network, "net.loss", 228, 60, out view._loss);
+            var demo = UiKit.Node(root, "Demo").Fill(460, 0, 28, 84);
+            view._performance = LabToggle(demo, "Performance", "net.performance", 0);
+            view._largeMap = LabToggle(demo, "LargeMap", "net.largemap", 112);
+            _kit.Label(demo, "net.restart", 28, Theme.TextMuted, TextAlignmentOptions.TopLeft).rectTransform.Top(0, 0, 220, 40);
             return view;
+        }
+
+        private Toggle LabToggle(Transform parent, string name, string key, float top)
+        {
+            _kit.Label(parent, key, 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(0, 112, top, 100);
+            var toggle = _kit.Toggle(parent, name);
+            toggle.Rect().At(1, 1, 0, -top, 100, 100);
+            return toggle;
         }
 
         private TMP_Text LabSlider(Transform parent, string key, float top, float max, out Slider slider)
         {
-            _kit.Label(parent, key, 30, Theme.TextMuted, TextAlignmentOptions.Left).rectTransform.Top(28, 200, top, 40);
+            _kit.Label(parent, key, 30, Theme.TextMuted, TextAlignmentOptions.Left).rectTransform.Top(0, 180, top, 40);
             var value = _kit.Text(parent, "Value", 30, Theme.Text, TextAlignmentOptions.Right, true);
-            value.rectTransform.At(1, 1, -28, -top, 180, 40);
+            value.rectTransform.At(1, 1, 0, -top, 180, 40);
             slider = _kit.Slider(parent, "Slider", 0, max);
-            slider.Rect().Top(28, 28, top + 24, 100);
+            slider.Rect().Top(0, 0, top + 24, 100);
             return value;
+        }
+
+        private PerformancePanel Performance(Transform parent)
+        {
+            var panel = _kit.Image(parent, "Performance", "panel", Theme.Track);
+            Place(panel.rectTransform,
+                portrait: Placement(0, 1, 1, 1, 0.5f, 1, 0, -Edge, -Edge * 2, 84),
+                landscape: Placement(0, 1, 0, 1, 0, 1, Edge, -Edge, 980, 84));
+            SortAbove(panel.rectTransform, 39);
+
+            var view = panel.gameObject.AddComponent<PerformancePanel>();
+            view._fps = Counter(panel.transform, 0, "perf.fps");
+            view._frame = Counter(panel.transform, 1, "perf.worst");
+            view._garbage = Counter(panel.transform, 2, "perf.garbage");
+            view._setPass = Counter(panel.transform, 3, "perf.setpass");
+            view._memory = Counter(panel.transform, 4, "perf.memory");
+            panel.gameObject.SetActive(false);
+            return view;
+        }
+
+        private TMP_Text Counter(Transform parent, int column, string key)
+        {
+            var cell = UiKit.Node(parent, "Counter" + column).Column(column, 5, 8);
+            _kit.Label(cell, key, 24, Theme.TextMuted, TextAlignmentOptions.Center).rectTransform.Top(0, 0, 6, 30);
+            var value = _kit.Text(cell, "Value", 34, Theme.Text, TextAlignmentOptions.Center, true);
+            value.rectTransform.Bottom(0, 0, 4, 44);
+            return value;
+        }
+
+        private static void SortAbove(RectTransform rect, int order)
+        {
+            var canvas = rect.gameObject.AddComponent<Canvas>();
+            canvas.overrideSorting = true;
+            canvas.sortingOrder = order;
         }
 
         private ToastView Toast(Transform parent)
         {
-            var root = UiKit.Node(parent, "Toast");
-            Place(root,
-                portrait: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -490, 900, 92),
-                landscape: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -132, 900, 92));
-            var canvas = root.gameObject.AddComponent<Canvas>(); // above modal screens
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = 40;
+            var root = UiKit.Node(parent, "Toast").Fill();
+            SortAbove(root, 40);
 
             var view = root.gameObject.AddComponent<ToastView>();
             view._group = Group(root.gameObject);
             view._group.blocksRaycasts = false;
             view._group.ignoreParentGroups = true;
-            view._body = UiKit.Node(root, "Body").Fill();
+            view._mapPlace = UiKit.Node(root, "MapPlace");
+            Place(view._mapPlace,
+                portrait: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -490, 900, 92),
+                landscape: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -132, 900, 92));
+            view._modalPlace = UiKit.Node(root, "ModalPlace");
+            Place(view._modalPlace,
+                portrait: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -132, 900, 92),
+                landscape: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -2, 900, 92));
+            view._body = UiKit.Node(view._mapPlace, "Body").Fill();
             _kit.Image(view._body, "Fill", "panel", Theme.Panel).rectTransform.Fill();
             view._stripe = _kit.Image(view._body, "Stripe", "bar", Theme.Accent);
             view._stripe.rectTransform.Left(20, 10, 52);
@@ -525,11 +657,10 @@ namespace WarTable.EditorTools
             return view;
         }
 
-        /// <summary>Bottom sheet in portrait, centered window in landscape.</summary>
         private T ModalScreen<T>(string name, int order, float height) where T : UiScreen =>
             Screen<T>(name, order, modal: true,
                 portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, height),
-                landscape: Placement(0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, WideScreenWidth, height));
+                landscape: Placement(0.5f, 0, 0.5f, 0, 0.5f, 0, 0, Edge, WideScreenWidth, height));
 
         private T Screen<T>(string name, int order, bool modal, OrientationLayout.Placement portrait, OrientationLayout.Placement landscape)
             where T : UiScreen
@@ -562,9 +693,7 @@ namespace WarTable.EditorTools
         private static RectTransform ScreenRoot(string name, int order)
         {
             var root = UiKit.Node(null, name).Fill();
-            var canvas = root.gameObject.AddComponent<Canvas>();
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = order;
+            SortAbove(root, order);
             root.gameObject.AddComponent<GraphicRaycaster>();
             return root;
         }

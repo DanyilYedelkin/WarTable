@@ -118,6 +118,21 @@ namespace WarTable.Tests
         }
 
         [Test]
+        public void LargeWorld_HasAllPointsApart()
+        {
+            var nodes = WorldGenerator.Generate(nodeCount: WorldGenerator.LargeNodeCount).Nodes;
+            Assert.That(nodes.Length, Is.EqualTo(WorldGenerator.LargeNodeCount));
+
+            var closest = float.MaxValue;
+            for (var i = 0; i < nodes.Length; i++)
+            {
+                for (var j = i + 1; j < nodes.Length; j++)
+                    closest = System.Math.Min(closest, Float2.Distance(nodes[i].Position, nodes[j].Position));
+            }
+            Assert.That(closest, Is.GreaterThan(1));
+        }
+
+        [Test]
         public void World_IsReproducibleAndDry()
         {
             var a = WorldGenerator.Generate(7);

@@ -6,7 +6,8 @@ namespace WarTable.Core
     {
         Pending,
         Outbound,
-        Returning
+        Returning,
+        Rally
     }
 
     public sealed class March
@@ -42,8 +43,6 @@ namespace WarTable.Core
             return (float)Math.Clamp((now - StartAt) / (EndAt - StartAt), 0, 1);
         }
 
-        public double SecondsLeft(double now) => Math.Max(0, EndAt - now);
-
         public Float2 PositionAt(double now)
         {
             var t = Progress(now);
@@ -66,9 +65,13 @@ namespace WarTable.Core
         public readonly Army Defender;
         public readonly Army AttackerLosses;
         public readonly Army DefenderLosses;
+        /// <summary>The player's part. The same as Attacker unless it was a rally.</summary>
+        public readonly Army OwnArmy;
+        public readonly Army OwnLosses;
         public readonly ResourceBundle Loot;
 
-        public BattleReport(int id, int nodeId, Army attacker, Army defender, BattleOutcome outcome, ResourceBundle loot)
+        public BattleReport(int id, int nodeId, Army attacker, Army defender, BattleOutcome outcome, ResourceBundle loot,
+            Army ownArmy, Army ownLosses)
         {
             Id = id;
             NodeId = nodeId;
@@ -78,6 +81,10 @@ namespace WarTable.Core
             AttackerLosses = outcome.AttackerLosses;
             DefenderLosses = outcome.DefenderLosses;
             Loot = loot;
+            OwnArmy = ownArmy;
+            OwnLosses = ownLosses;
         }
+
+        public bool IsShared => !OwnArmy.Equals(Attacker);
     }
 }
