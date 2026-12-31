@@ -5,21 +5,17 @@ namespace WarTable.Core
 {
     public struct MarkerInfo
     {
-        /// <summary>Stable between frames: a node keeps its id, a cluster keeps the key of its cell.</summary>
+        /// <summary>Stable between frames.</summary>
         public long Key;
         public Float2 Position;
         public int Count;
-        /// <summary>The only node of a single marker, or the strongest one of a cluster.</summary>
+        /// <summary>For a cluster, its highest-level node.</summary>
         public int NodeId;
 
         public bool IsCluster => Count > 1;
     }
 
-    /// <summary>
-    /// Groups map nodes that would overlap on screen. Cells are anchored to the world and depend on a stepped
-    /// zoom level, so panning never reshuffles clusters and zooming does it only at a few thresholds.
-    /// All buffers are reused: after warm-up there are no allocations.
-    /// </summary>
+    /// <summary>Cells are aligned to the world and the zoom is stepped, so panning never changes the clusters.</summary>
     public sealed class MarkerClusterer
     {
         private const long ClusterFlag = 1L << 62;
@@ -32,7 +28,6 @@ namespace WarTable.Core
         private int _level = int.MinValue;
         private bool _dirty = true;
 
-        /// <param name="cellViewSize">Cell size in canvas units, roughly the size of a marker.</param>
         public MarkerClusterer(float cellViewSize)
         {
             _cellViewSize = cellViewSize;
@@ -42,7 +37,7 @@ namespace WarTable.Core
 
         public void Invalidate() => _dirty = true;
 
-        /// <summary>Pinned nodes (home, march targets, selection) are always shown on their own.</summary>
+        /// <summary>Pinned nodes are never clustered.</summary>
         public void SetPinned(int nodeId, bool pinned)
         {
             if (pinned ? _pinned.Add(nodeId) : _pinned.Remove(nodeId)) _dirty = true;

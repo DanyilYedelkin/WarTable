@@ -2,7 +2,6 @@ using UnityEngine;
 
 namespace WarTable.UI
 {
-    /// <summary>Keeps content clear of notches, punch holes and the home indicator.</summary>
     [RequireComponent(typeof(RectTransform))]
     public sealed class SafeAreaFitter : MonoBehaviour
     {

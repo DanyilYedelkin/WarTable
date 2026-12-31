@@ -3,7 +3,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Every color, icon and duration in one asset. Views never hard-code a color.</summary>
     [CreateAssetMenu(menuName = "War Table/UI Theme")]
     public sealed class UiTheme : ScriptableObject
     {
@@ -47,6 +46,8 @@ namespace WarTable.UI
                 default: return Neutral;
             }
         }
+
+        public Color MarchColor(MarchPhase phase) => phase == MarchPhase.Returning ? Player : Accent;
 
         public Color ForecastColor(Forecast forecast)
         {

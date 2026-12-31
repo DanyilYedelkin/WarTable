@@ -1,14 +1,10 @@
 using System;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace WarTable.UI
 {
-    /// <summary>
-    /// Base of every panel that opens and closes. Hidden screens keep their hierarchy and only switch off the
-    /// canvas: reopening costs no layout and no instantiation.
-    /// </summary>
+    /// <summary>Closing disables the canvas and keeps the hierarchy, so reopening is cheap.</summary>
     [RequireComponent(typeof(Canvas), typeof(GraphicRaycaster), typeof(CanvasGroup))]
     public abstract class UiScreen : MonoBehaviour
     {
@@ -27,7 +23,6 @@ namespace WarTable.UI
         public event Action<UiScreen> CloseRequested;
 
         public bool IsOpen { get; private set; }
-        /// <summary>A modal screen blocks everything under it.</summary>
         public bool IsModal => _scrim != null;
         internal GameObject LastSelected { get; private set; }
 
@@ -48,6 +43,9 @@ namespace WarTable.UI
 
         public void RequestClose() => CloseRequested?.Invoke(this);
 
+        /// <summary>Return true to handle Back and stay open.</summary>
+        internal virtual bool OnBack() => false;
+
         internal void Show()
         {
             if (IsOpen) return;
@@ -65,7 +63,7 @@ namespace WarTable.UI
         {
             if (!IsOpen) return;
             IsOpen = false;
-            _raycaster.enabled = false; // no taps on a panel that is already leaving
+            _raycaster.enabled = false;
             _group.interactable = false;
             UiTween.Alpha(_group, _group.alpha, 0, _theme.HideDuration, 0, _onHidden);
             if (!_theme.ReducedMotion)
@@ -80,11 +78,6 @@ namespace WarTable.UI
         {
             if (LastSelected != null && LastSelected.activeInHierarchy) return LastSelected;
             return _firstSelected != null && _firstSelected.IsInteractable() ? _firstSelected.gameObject : _closeButton.gameObject;
-        }
-
-        protected static void Focus(Selectable target)
-        {
-            if (GameInput.IsNavigating && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(target.gameObject);
         }
     }
 }

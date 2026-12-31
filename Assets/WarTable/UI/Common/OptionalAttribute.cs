@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WarTable.UI
 {
-    /// <summary>The reference may be empty. Without it the UI validator reports an empty field as an error.</summary>
+    /// <summary>Tells UiValidator that the field may be empty.</summary>
     public sealed class OptionalAttribute : PropertyAttribute
     {
     }

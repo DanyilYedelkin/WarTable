@@ -18,7 +18,6 @@ namespace WarTable.UI
         private MapNode _node;
         private int _count;
 
-        /// <summary>Frame stamp used by MapView to find markers that left the screen.</summary>
         internal int LastSeen { get; set; }
 
         public void Appear() => UiTween.Alpha(_group, 0, 1, 0.18f);
@@ -38,7 +37,7 @@ namespace WarTable.UI
             _text.Clear();
             if (count > 1) _text.Append('x');
             _text.AppendInt(count > 1 ? count : node.Level);
-            _label.SetCharArray(_text.Chars, 0, _text.Length);
+            _label.SetText(_text);
             transform.localScale = Vector3.one * (isHome ? 1.35f : 1f);
         }
     }

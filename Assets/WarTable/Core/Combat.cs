@@ -25,10 +25,6 @@ namespace WarTable.Core
         Overwhelming
     }
 
-    /// <summary>
-    /// Deterministic combat. The server resolves with a seed; the dispatch screen calls the same code
-    /// with neutral luck, so the forecast can never drift away from the real rules.
-    /// </summary>
     public static class Combat
     {
         private const int MaxRounds = 12;
@@ -51,7 +47,6 @@ namespace WarTable.Core
             var expected = Simulate(attacker, defender, 1, 1);
             if (!expected.AttackerWon)
             {
-                // Would a lucky roll turn it around? If so it is a gamble, not a lost cause.
                 var lucky = Simulate(attacker, defender, 1 + LuckSpread, 1 - LuckSpread);
                 return lucky.AttackerWon ? Forecast.Risky : Forecast.Hopeless;
             }
@@ -72,14 +67,13 @@ namespace WarTable.Core
 
             for (var round = 0; round < MaxRounds && Count(a) >= 1 && Count(d) >= 1; round++)
             {
-                // Both volleys are computed before either lands: the exchange is simultaneous.
+                // both sides hit at the same time
                 var toDefender = Damage(a, d) * attackerLuck;
                 var toAttacker = Damage(d, a) * defenderLuck;
                 Apply(d, toDefender);
                 Apply(a, toAttacker);
             }
 
-            // If time runs out, the defender holds the ground.
             var won = Count(d) < 1 && Count(a) >= 1;
             var attackerLeft = Round(a);
             var defenderLeft = won ? default : Round(d);

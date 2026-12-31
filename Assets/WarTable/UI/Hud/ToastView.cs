@@ -5,7 +5,6 @@ using UnityEngine.UI;
 
 namespace WarTable.UI
 {
-    /// <summary>Short messages, one at a time.</summary>
     public sealed class ToastView : MonoBehaviour
     {
         private const float Lifetime = 2.6f;

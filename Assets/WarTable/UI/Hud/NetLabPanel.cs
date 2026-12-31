@@ -5,7 +5,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>Breaks the network on demand, so that optimistic updates and recovery can be seen by hand.</summary>
     public sealed class NetLabPanel : MonoBehaviour
     {
         [SerializeField] internal Toggle _offline;

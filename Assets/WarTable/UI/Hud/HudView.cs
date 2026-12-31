@@ -4,7 +4,6 @@ using UnityEngine.UI;
 
 namespace WarTable.UI
 {
-    /// <summary>References of the HUD prefab. The logic is in HudPresenter.</summary>
     public sealed class HudView : MonoBehaviour
     {
         [SerializeField] internal CanvasGroup _group;
@@ -16,8 +15,9 @@ namespace WarTable.UI
         [SerializeField] internal Button _zoomInButton;
         [SerializeField] internal Button _zoomOutButton;
         [SerializeField] internal Button _reportsButton;
-        [SerializeField] internal GameObject _reportsBadge;
-        [SerializeField] internal TMP_Text _reportsBadgeText;
+        [SerializeField] internal BadgeView _reportsBadge;
+        [SerializeField] internal Button _allianceButton;
+        [SerializeField] internal BadgeView _allianceBadge;
         [SerializeField] internal Button _netLabButton;
         [SerializeField] internal NetLabPanel _netLab;
         [SerializeField] internal ToastView _toast;

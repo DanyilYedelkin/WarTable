@@ -2,10 +2,7 @@ using System;
 
 namespace WarTable.Core
 {
-    /// <summary>
-    /// Camera math of the 2D map: pan, zoom around a point, bounds, inertia. View space is in canvas units
-    /// with the origin in the middle of the screen. No Unity types, so every rule here is covered by tests.
-    /// </summary>
+    /// <summary>Map camera. View space is in canvas units with the origin in the center of the screen.</summary>
     public sealed class MapViewport
     {
         private const float FlingDamping = 5f;
@@ -13,6 +10,8 @@ namespace WarTable.Core
         private const float RestSpeed = 4f;
 
         private readonly float _worldSize;
+        private readonly float _minZoom;
+        private readonly float _maxZoom;
         private Float2 _velocity;
         private Float2 _focusTarget;
         private float _focusZoom;
@@ -21,20 +20,17 @@ namespace WarTable.Core
         public MapViewport(float worldSize, float minZoom, float maxZoom)
         {
             _worldSize = worldSize;
-            MinZoom = minZoom;
-            MaxZoom = maxZoom;
+            _minZoom = minZoom;
+            _maxZoom = maxZoom;
             Zoom = minZoom;
             Center = new Float2(worldSize / 2, worldSize / 2);
         }
 
-        /// <summary>World point in the middle of the screen.</summary>
         public Float2 Center { get; private set; }
-        /// <summary>Canvas units per world tile.</summary>
+        /// <summary>Canvas units per tile.</summary>
         public float Zoom { get; private set; }
-        public float MinZoom { get; }
-        public float MaxZoom { get; }
         public Float2 ViewSize { get; private set; }
-        /// <summary>Grows on every visible change; readers compare it instead of subscribing.</summary>
+        /// <summary>Incremented on every visible change.</summary>
         public int Version { get; private set; }
         public bool IsMoving => _focusing || _velocity.Length > 0;
 
@@ -55,12 +51,12 @@ namespace WarTable.Core
             Apply(Center - viewDelta * (1f / Zoom), Zoom);
         }
 
-        /// <summary>The world point under <paramref name="pivot"/> stays under it.</summary>
+        /// <summary>Keeps the world point under <paramref name="pivot"/> in place.</summary>
         public void ZoomAt(float factor, Float2 pivot)
         {
             Stop();
             var anchor = ViewToWorld(pivot);
-            var zoom = Clamp(Zoom * factor, EffectiveMinZoom, MaxZoom);
+            var zoom = Math.Clamp(Zoom * factor, EffectiveMinZoom, _maxZoom);
             Apply(anchor - pivot * (1f / zoom), zoom);
         }
 
@@ -74,7 +70,7 @@ namespace WarTable.Core
         {
             _velocity = default;
             _focusing = true;
-            _focusZoom = Clamp(zoom, EffectiveMinZoom, MaxZoom);
+            _focusZoom = Math.Clamp(zoom, EffectiveMinZoom, _maxZoom);
             _focusTarget = ClampCenter(world, _focusZoom);
         }
 
@@ -110,12 +106,11 @@ namespace WarTable.Core
             }
         }
 
-        /// <summary>Never zoom out so far that the void beyond the map becomes visible.</summary>
-        private float EffectiveMinZoom => Math.Min(MaxZoom, Math.Max(MinZoom, Math.Max(ViewSize.X, ViewSize.Y) / _worldSize));
+        private float EffectiveMinZoom => Math.Min(_maxZoom, Math.Max(_minZoom, Math.Max(ViewSize.X, ViewSize.Y) / _worldSize));
 
         private void Apply(Float2 center, float zoom)
         {
-            zoom = Clamp(zoom, EffectiveMinZoom, MaxZoom);
+            zoom = Math.Clamp(zoom, EffectiveMinZoom, _maxZoom);
             center = ClampCenter(center, zoom);
             if (center.Equals(Center) && zoom == Zoom) return;
             Center = center;
@@ -127,9 +122,7 @@ namespace WarTable.Core
         {
             var halfX = Math.Min(_worldSize / 2, ViewSize.X / 2 / zoom);
             var halfY = Math.Min(_worldSize / 2, ViewSize.Y / 2 / zoom);
-            return new Float2(Clamp(center.X, halfX, _worldSize - halfX), Clamp(center.Y, halfY, _worldSize - halfY));
+            return new Float2(Math.Clamp(center.X, halfX, _worldSize - halfX), Math.Clamp(center.Y, halfY, _worldSize - halfY));
         }
-
-        private static float Clamp(float value, float min, float max) => value < min ? min : value > max ? max : value;
     }
 }

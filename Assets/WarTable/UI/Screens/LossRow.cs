@@ -5,7 +5,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>One troop type in the report: our side grows to the left of the icon, theirs to the right.</summary>
     public sealed class LossRow : MonoBehaviour
     {
         [SerializeField] internal UiTheme _theme;
@@ -28,7 +27,6 @@ namespace WarTable.UI
 
         private void Side(BarView sent, BarView left, TMP_Text label, int count, int losses, int scale, float delay)
         {
-            // Bars start at full strength and the losses burn off.
             var full = count / (float)scale;
             sent.Set(full);
             if (_theme.ReducedMotion) left.Set((count - losses) / (float)scale);
@@ -36,7 +34,7 @@ namespace WarTable.UI
 
             _text.Clear().AppendInt(count - losses);
             if (losses > 0) _text.Append("  -").AppendInt(losses);
-            label.SetCharArray(_text.Chars, 0, _text.Length);
+            label.SetText(_text);
         }
     }
 }

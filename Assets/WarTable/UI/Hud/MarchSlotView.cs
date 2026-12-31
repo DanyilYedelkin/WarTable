@@ -23,7 +23,6 @@ namespace WarTable.UI
 
         private void Awake() => _button.onClick.AddListener(() => Clicked?.Invoke(_march));
 
-        /// <summary>A free slot takes no space on the map.</summary>
         public void Clear()
         {
             _march = null;
@@ -38,13 +37,12 @@ namespace WarTable.UI
             gameObject.SetActive(true);
             _icon.sprite = _theme.NodeIcons[(int)target.Kind];
             _title.text = Loc.NodeTitle(target);
-            _progress.SetColor(march.Phase == MarchPhase.Returning ? _theme.Player : _theme.Accent);
+            _progress.SetColor(_theme.MarchColor(march.Phase));
             if (march.Phase != MarchPhase.Pending) return;
             _status.text = Loc.Get("march.sending");
             _progress.Set(0);
         }
 
-        /// <summary>Called every frame; touches the text once a second.</summary>
         public void Tick(double now)
         {
             if (_march == null || _march.Phase == MarchPhase.Pending) return;
@@ -55,12 +53,12 @@ namespace WarTable.UI
             _shownSeconds = seconds;
             if (seconds == 0)
             {
-                // The timer is over, but only the server knows what happened next.
+                // arrived, but the server has not confirmed it yet
                 _status.text = Loc.Get("march.waiting");
                 return;
             }
             _text.Clear().AppendDuration(seconds);
-            _status.SetCharArray(_text.Chars, 0, _text.Length);
+            _status.SetText(_text);
         }
     }
 }

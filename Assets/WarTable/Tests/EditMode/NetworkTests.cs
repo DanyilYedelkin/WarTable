@@ -4,26 +4,14 @@ using WarTable.Core;
 
 namespace WarTable.Tests
 {
-    /// <summary>The whole client-server conversation, replayed on a manual clock.</summary>
-    public sealed class NetworkTests
+    public sealed class NetworkTests : ClientServerTest
     {
-        private static readonly Army StartArmy = new Army(500, 400, 300, 40);
         private static readonly Army Strike = new Army(200, 150, 100, 0);
 
-        private WorldData _world;
-        private NetworkConditions _network;
-        private FakeServer _server;
-        private GameClient _client;
-        private double _now;
         private int _target;
 
         [SetUp]
-        public void SetUp()
-        {
-            _world = WorldGenerator.Generate();
-            _target = FindWeakTarget(_world);
-            Start(new NetworkConditions { Latency = 0.1, Jitter = 0 }, seed: 1);
-        }
+        public void PickTarget() => _target = FindWeakTarget(_world);
 
         [Test]
         public void Dispatch_IsVisibleBeforeTheServerAnswers()
@@ -46,7 +34,7 @@ namespace WarTable.Tests
             var reasons = new List<DispatchError>();
             _client.DispatchFailed += reasons.Add;
 
-            // A second device spends the troops first; this client cannot know about it.
+            // another device spends the troops first
             _server.Send(ClientRequest.Dispatch(9999, _target, new Army(450, 0, 0, 0)));
             Assert.That(_client.Dispatch(_target, Strike), Is.EqualTo(DispatchError.None));
             Advance(0.5);
@@ -110,7 +98,7 @@ namespace WarTable.Tests
         public void ConnectionLostRightAfterAccept_DoesNotDuplicateTheMarch()
         {
             _client.Dispatch(_target, Strike);
-            Advance(0.12); // the server has the order, the answer is still on the wire
+            Advance(0.12); // accepted, but the answer is not here yet
             Assert.That(_server.AcceptedDispatches, Is.EqualTo(1));
             Assert.That(_client.Marches[0].Phase, Is.EqualTo(MarchPhase.Pending));
 
@@ -129,7 +117,7 @@ namespace WarTable.Tests
         {
             _client.Dispatch(_target, Strike);
             Advance(0.5);
-            _network.LossRate = 1; // still connected, but nothing gets through
+            _network.LossRate = 1; // connected, but everything is lost
             Advance(120);
             Assert.That(_client.Reports, Is.Empty);
 
@@ -188,7 +176,7 @@ namespace WarTable.Tests
                 Advance(0.7);
             }
 
-            Advance(60); // battles and returns also happen on the bad network
+            Advance(60);
             _network.LossRate = 0;
             Advance(400);
 
@@ -215,26 +203,6 @@ namespace WarTable.Tests
             for (var i = 0; i < _client.MarchSlots; i++)
                 Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(DispatchError.None));
             Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(DispatchError.NoFreeSlot));
-        }
-
-        private void Start(NetworkConditions network, int seed)
-        {
-            _now = 0;
-            _network = network;
-            _server = new FakeServer(_world, StartArmy, default, _network, seed);
-            _client = new GameClient(_server, _world);
-            _client.Connect(_now);
-            Advance(1);
-        }
-
-        private void Advance(double seconds)
-        {
-            for (var end = _now + seconds; _now < end;)
-            {
-                _now += 0.02;
-                _server.Tick(_now);
-                _client.Tick(_now);
-            }
         }
 
         private static int FindWeakTarget(WorldData world)

@@ -2,7 +2,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>The core loop: pick a target, gather an army, send it, read the report.</summary>
     public sealed class BattlePresenter
     {
         private readonly GameClient _client;
@@ -63,7 +62,7 @@ namespace WarTable.UI
 
         public void Tick()
         {
-            // Closed by any route: Back, the cross, an empty spot on the map.
+            // the sheet can be closed from several places
             if (_targetId >= 0 && !_sheet.IsOpen && !_dispatch.IsOpen) ClearTarget();
         }
 
@@ -112,7 +111,7 @@ namespace WarTable.UI
 
         private void Send()
         {
-            // Sending changes the available troops at once. Without this flag the closing screen would react to it.
+            // Dispatch raises PlayerChanged while this screen is still open
             _isSending = true;
             var error = _client.Dispatch(_targetId, _army);
             _isSending = false;
@@ -132,7 +131,6 @@ namespace WarTable.UI
             if (_sheet.IsOpen) RefreshSheet();
             if (!_dispatch.IsOpen) return;
 
-            // Troops may come home or be spent elsewhere while the player is still choosing.
             _dispatch.Setup(Target, _client.AvailableArmy);
             SetArmy(Army.Min(_army, _client.AvailableArmy));
         }

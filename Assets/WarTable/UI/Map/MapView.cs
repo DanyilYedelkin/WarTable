@@ -6,10 +6,6 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
-    /// <summary>
-    /// Draws the world. Terrain is a single quad whose UV window moves. Markers live in a container that is
-    /// shifted as a whole when panning, so their own transforms change only with the zoom.
-    /// </summary>
     public sealed class MapView : MonoBehaviour
     {
         private const float MarkerCell = 118f;
@@ -89,7 +85,7 @@ namespace WarTable.UI
 
         public void SetMarches(IReadOnlyList<March> marches)
         {
-            // Pin the new targets before releasing the old ones, so that Unpin sees the current set.
+            // pin new targets first, Unpin checks the current list
             var previous = _pinnedTargets.Count;
             for (var i = 0; i < marches.Count; i++)
             {
@@ -145,7 +141,6 @@ namespace WarTable.UI
             }
         }
 
-        /// <summary>The closest marker within a finger's reach.</summary>
         public bool TryPick(Vector2 view, out MarkerInfo picked)
         {
             picked = default;
@@ -153,7 +148,7 @@ namespace WarTable.UI
             for (var i = 0; i < _visible.Count; i++)
             {
                 var position = _viewport.WorldToView(_visible[i].Position);
-                var distance = Vector2.Distance(view, new Vector2(position.X, position.Y));
+                var distance = Vector2.Distance(view, position.ToVector2());
                 if (distance >= best) continue;
                 best = distance;
                 picked = _visible[i];
@@ -223,6 +218,6 @@ namespace WarTable.UI
             _dataDirty = true;
         }
 
-        private Vector2 ToContent(Float2 world) => new Vector2(world.X, world.Y) * _viewport.Zoom;
+        private Vector2 ToContent(Float2 world) => world.ToVector2() * _viewport.Zoom;
     }
 }

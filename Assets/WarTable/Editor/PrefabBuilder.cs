@@ -3,18 +3,18 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using WarTable.Core;
 using WarTable.UI;
 
 namespace WarTable.EditorTools
 {
-    /// <summary>
-    /// Builds every prefab of the project. References are assigned to internal fields directly,
-    /// so the compiler checks the wiring.
-    /// </summary>
     internal sealed class PrefabBuilder
     {
         private const float Edge = 24;
         private const float ButtonSize = 120;
+        private const float WideScreenWidth = 1120;
+        private const float RankRowHeight = 96;
+        private const float ChatRowHeight = 168;
 
         private readonly UiKit _kit;
         private readonly string _folder;
@@ -83,7 +83,7 @@ namespace WarTable.EditorTools
             for (var i = 0; i < 4; i++)
             {
                 view._resources[i] = Nested(pillPrefab, resources, "Resource" + i);
-                view._resources[i].GetComponent<RectTransform>().Column(i, 4, 12);
+                view._resources[i].Rect().Column(i, 4, 12);
                 view._resources[i]._icon.GetComponent<Image>().sprite = Theme.ResourceIcons[i];
             }
 
@@ -92,7 +92,7 @@ namespace WarTable.EditorTools
             for (var i = 0; i < 3; i++)
             {
                 view._slots[i] = Nested(slotPrefab, slots, "March" + i);
-                view._slots[i].GetComponent<RectTransform>().Top(0, 0, i * 116, 106);
+                view._slots[i].Rect().Top(0, 0, i * 116, 106);
             }
 
             var chip = _kit.Image(safe, "Status", "panel", Theme.Panel);
@@ -106,23 +106,23 @@ namespace WarTable.EditorTools
             view._statusText.rectTransform.Fill(80, 0, 16, 0);
 
             view._homeButton = _kit.IconButton(safe, "Home", "home");
-            view._homeButton.GetComponent<RectTransform>().At(1, 0, -Edge, Edge, ButtonSize, ButtonSize);
+            view._homeButton.Rect().At(1, 0, -Edge, Edge, ButtonSize, ButtonSize);
             view._zoomOutButton = _kit.IconButton(safe, "ZoomOut", "minus");
-            view._zoomOutButton.GetComponent<RectTransform>().At(1, 0, -Edge, Edge + 136, ButtonSize, ButtonSize);
+            view._zoomOutButton.Rect().At(1, 0, -Edge, Edge + 136, ButtonSize, ButtonSize);
             view._zoomInButton = _kit.IconButton(safe, "ZoomIn", "plus");
-            view._zoomInButton.GetComponent<RectTransform>().At(1, 0, -Edge, Edge + 272, ButtonSize, ButtonSize);
+            view._zoomInButton.Rect().At(1, 0, -Edge, Edge + 272, ButtonSize, ButtonSize);
 
             view._reportsButton = _kit.IconButton(safe, "Reports", "report");
-            view._reportsButton.GetComponent<RectTransform>().At(0, 0, Edge, Edge, ButtonSize, ButtonSize);
-            var badge = _kit.Image(view._reportsButton.transform, "Badge", "disc", Theme.Enemy);
-            badge.rectTransform.At(1, 1, 12, 12, 54, 54);
-            view._reportsBadge = badge.gameObject;
-            view._reportsBadgeText = _kit.Text(badge.transform, "Count", 30, Theme.Text, TextAlignmentOptions.Center, true);
-            view._reportsBadgeText.rectTransform.Fill();
+            view._reportsButton.Rect().At(0, 0, Edge, Edge, ButtonSize, ButtonSize);
+            view._reportsBadge = Badge(view._reportsButton.transform);
 
             view._netLabButton = _kit.IconButton(safe, "NetLabButton", "network");
-            view._netLabButton.GetComponent<RectTransform>().At(0, 0, Edge + 136, Edge, ButtonSize, ButtonSize);
+            view._netLabButton.Rect().At(0, 0, Edge + 136, Edge, ButtonSize, ButtonSize);
             view._netLab = NetLab(safe);
+
+            view._allianceButton = _kit.IconButton(safe, "Alliance", "alliance", 72);
+            view._allianceButton.Rect().At(0, 0, Edge + 272, Edge, ButtonSize, ButtonSize);
+            view._allianceBadge = Badge(view._allianceButton.transform);
             view._toast = Toast(safe);
             return Save(view);
         }
@@ -150,7 +150,7 @@ namespace WarTable.EditorTools
             view._loot = _kit.StatRow(body, "Loot", 346, 28, 4);
 
             view._attackButton = _kit.Button(body, "Attack", Theme.Accent);
-            view._attackButton.GetComponent<RectTransform>().Bottom(28, 28, 28, ButtonSize);
+            view._attackButton.Rect().Bottom(28, 28, 28, ButtonSize);
             view._attackLabel = _kit.Text(view._attackButton.transform, "Label", 42, Theme.TextOnAccent, TextAlignmentOptions.Center, true);
             view._attackLabel.rectTransform.Fill(16, 0, 16, 0);
             view._firstSelected = view._attackButton;
@@ -160,9 +160,7 @@ namespace WarTable.EditorTools
         public DispatchScreen Dispatch()
         {
             var rowPrefab = TroopRow();
-            var view = Screen<DispatchScreen>("DispatchScreen", 21, modal: true,
-                portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, 960),
-                landscape: Placement(0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1120, 960));
+            var view = ModalScreen<DispatchScreen>("DispatchScreen", 21, height: 960);
             var body = view._body;
 
             view._title = _kit.Text(body, "Title", 42, Theme.Text, TextAlignmentOptions.Left, true);
@@ -172,16 +170,16 @@ namespace WarTable.EditorTools
             for (var i = 0; i < 4; i++)
             {
                 view._rows[i] = Nested(rowPrefab, body, "Troops" + i);
-                view._rows[i].GetComponent<RectTransform>().Top(28, 28, 130 + i * 114, 108);
+                view._rows[i].Rect().Top(28, 28, 130 + i * 114, 108);
             }
 
             var presets = UiKit.Node(body, "Presets").Top(28, 28, 594, 100);
             view._recommendButton = _kit.TextButton(presets, "Recommend", "dispatch.recommend");
-            view._recommendButton.GetComponent<RectTransform>().Column(0, 3, 12);
+            view._recommendButton.Rect().Column(0, 3, 12);
             view._allButton = _kit.TextButton(presets, "All", "dispatch.all");
-            view._allButton.GetComponent<RectTransform>().Column(1, 3, 12);
+            view._allButton.Rect().Column(1, 3, 12);
             view._clearButton = _kit.TextButton(presets, "Clear", "dispatch.clear");
-            view._clearButton.GetComponent<RectTransform>().Column(2, 3, 12);
+            view._clearButton.Rect().Column(2, 3, 12);
 
             view._ourPower = _kit.Text(body, "OurPower", 34, Theme.Text, TextAlignmentOptions.Left, true);
             view._ourPower.rectTransform.At(0, 1, 32, -708, 220, 46);
@@ -190,7 +188,7 @@ namespace WarTable.EditorTools
             view._forecast = _kit.Text(body, "Forecast", 34, Theme.TextMuted, TextAlignmentOptions.Center, true);
             view._forecast.rectTransform.Top(260, 260, 708, 46);
             view._balance = _kit.Bar(body, "Balance", Theme.Track, Theme.Player);
-            view._balance.GetComponent<RectTransform>().Top(32, 32, 762, 24);
+            view._balance.Rect().Top(32, 32, 762, 24);
 
             _kit.Image(body, "ClockIcon", "clock", Theme.TextMuted).rectTransform.At(0, 0, 32, 64, 48, 48);
             view._travelTime = _kit.Text(body, "TravelTime", 38, Theme.Text, TextAlignmentOptions.Left, true);
@@ -200,7 +198,7 @@ namespace WarTable.EditorTools
             view._carry.rectTransform.At(0, 0, 302, 60, 150, 56);
 
             view._sendButton = _kit.TextButton(body, "Send", "dispatch.send", primary: true);
-            view._sendButton.GetComponent<RectTransform>().At(1, 0, -28, 28, 460, ButtonSize);
+            view._sendButton.Rect().At(1, 0, -28, 28, 460, ButtonSize);
             view._firstSelected = view._sendButton;
             return Save(view);
         }
@@ -208,9 +206,7 @@ namespace WarTable.EditorTools
         public ReportScreen Report()
         {
             var rowPrefab = LossRow();
-            var view = Screen<ReportScreen>("ReportScreen", 22, modal: true,
-                portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, 940),
-                landscape: Placement(0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, 1120, 940));
+            var view = ModalScreen<ReportScreen>("ReportScreen", 22, height: 940);
             var body = view._body;
 
             view._banner = _kit.Image(body, "Banner", "panel", Theme.Player);
@@ -226,21 +222,71 @@ namespace WarTable.EditorTools
             for (var i = 0; i < 4; i++)
             {
                 view._rows[i] = Nested(rowPrefab, body, "Losses" + i);
-                view._rows[i].GetComponent<RectTransform>().Top(32, 32, 206 + i * 102, 92);
+                view._rows[i].Rect().Top(32, 32, 206 + i * 102, 92);
             }
 
             Caption(body, "report.loot", 630);
             view._loot = _kit.StatRow(body, "Loot", 674, 28, 4);
 
             view._olderButton = _kit.IconButton(body, "Older", "left");
-            view._olderButton.GetComponent<RectTransform>().At(0, 0, 28, 28, ButtonSize, ButtonSize);
+            view._olderButton.Rect().At(0, 0, 28, 28, ButtonSize, ButtonSize);
             view._page = _kit.Text(body, "Page", 34, Theme.TextMuted, TextAlignmentOptions.Center, true);
             view._page.rectTransform.At(0, 0, 152, 28, 130, ButtonSize);
             view._newerButton = _kit.IconButton(body, "Newer", "right");
-            view._newerButton.GetComponent<RectTransform>().At(0, 0, 286, 28, ButtonSize, ButtonSize);
+            view._newerButton.Rect().At(0, 0, 286, 28, ButtonSize, ButtonSize);
             view._showOnMapButton = _kit.TextButton(body, "ShowOnMap", "report.show", primary: true);
-            view._showOnMapButton.GetComponent<RectTransform>().At(1, 0, -28, 28, 460, ButtonSize);
+            view._showOnMapButton.Rect().At(1, 0, -28, 28, 460, ButtonSize);
             view._firstSelected = view._showOnMapButton;
+            return Save(view);
+        }
+
+        public AllianceScreen Alliance()
+        {
+            const float footer = ButtonSize + 16;
+            const float retry = 100;
+            var rankRow = RankRow();
+            var chatRow = ChatRow();
+            var view = Screen<AllianceScreen>("AllianceScreen", 23, modal: true,
+                portrait: Placement(0, 0, 1, 1, 0.5f, 0, 0, Edge, -Edge * 2, -Edge - 220),
+                landscape: Placement(0.5f, 0, 0.5f, 1, 0.5f, 0.5f, 0, 0, WideScreenWidth, -Edge * 2));
+            var body = view._body;
+
+            var tabs = UiKit.Node(body, "Tabs").Top(28, 144, 20, 104);
+            view._rankingTab = _kit.TextButton(tabs, "RankingTab", "alliance.ranking");
+            view._rankingTab.Rect().Column(0, 2, 12);
+            view._rankingMark = TabMark(view._rankingTab);
+            view._chatTab = _kit.TextButton(tabs, "ChatTab", "alliance.chat");
+            view._chatTab.Rect().Column(1, 2, 12);
+            view._chatMark = TabMark(view._chatTab);
+
+            var ranking = UiKit.Node(body, "Ranking").Fill(28, 28, 28, 144);
+            view._rankingPanel = ranking.gameObject;
+            view._ranking = _kit.List(ranking, "Members", rankRow, RankRowHeight);
+            view._ranking.Rect().Fill(0, footer, 0, 0);
+            view._ourRank = _kit.Text(ranking, "OurRank", 34, Theme.TextMuted, TextAlignmentOptions.Left, true);
+            view._ourRank.rectTransform.Bottom(8, 532, 0, ButtonSize);
+            view._topButton = _kit.TextButton(ranking, "Top", "alliance.top");
+            view._topButton.Rect().At(1, 0, -332, 0, 188, ButtonSize);
+            view._findMeButton = _kit.TextButton(ranking, "FindMe", "alliance.findme", primary: true);
+            view._findMeButton.Rect().At(1, 0, 0, 0, 320, ButtonSize);
+
+            var chat = UiKit.Node(body, "Chat").Fill(28, 28, 28, 144);
+            view._chatPanel = chat.gameObject;
+            view._chat = _kit.List(chat, "Messages", chatRow, ChatRowHeight);
+            view._chatBottom = footer;
+            view._chatBottomWithRetry = footer + retry + 12;
+            view._chat.Rect().Fill(0, view._chatBottom, 0, 0);
+            view._retryButton = _kit.Button(chat, "Retry", Theme.PanelRaised);
+            view._retryButton.Rect().Bottom(0, 0, footer, retry);
+            view._retryLabel = _kit.Text(view._retryButton.transform, "Label", 34, Theme.Enemy, TextAlignmentOptions.Center, true);
+            view._retryLabel.rectTransform.Fill(16, 0, 16, 0);
+            view._input = _kit.InputField(chat, "Input", "chat.placeholder", ChatRules.MaxLength);
+            view._input.Rect().Bottom(0, 252, 0, ButtonSize);
+            view._sendButton = _kit.TextButton(chat, "Send", "chat.send", primary: true);
+            view._sendButton.Rect().At(1, 0, 0, 0, 240, ButtonSize);
+            chat.gameObject.SetActive(false);
+
+            view._firstSelected = view._rankingTab;
             return Save(view);
         }
 
@@ -303,7 +349,7 @@ namespace WarTable.EditorTools
         private MarchSlotView MarchSlot()
         {
             var button = _kit.Button(null, "MarchSlot", Theme.Panel);
-            var root = button.GetComponent<RectTransform>();
+            var root = button.Rect();
             root.sizeDelta = new Vector2(390, 106);
             var view = button.gameObject.AddComponent<MarchSlotView>();
             view._theme = Theme;
@@ -315,7 +361,7 @@ namespace WarTable.EditorTools
             view._status = _kit.Text(root, "Status", 30, Theme.TextMuted, TextAlignmentOptions.Left);
             view._status.rectTransform.Top(86, 12, 47, 36);
             view._progress = _kit.Bar(root, "Progress", Theme.Track, Theme.Accent);
-            view._progress.GetComponent<RectTransform>().Bottom(18, 18, 9, 8);
+            view._progress.Rect().Bottom(18, 18, 9, 8);
             return Save(view);
         }
 
@@ -333,12 +379,67 @@ namespace WarTable.EditorTools
             view._count = _kit.Text(root.transform, "Count", 30, Theme.TextMuted, TextAlignmentOptions.Left);
             view._count.rectTransform.At(0, 0, 102, 11, 210, 40);
             view._minus = _kit.IconButton(root.transform, "Minus", "minus", 48);
-            view._minus.GetComponent<RectTransform>().At(0, 0.5f, 316, 0, 100, 100);
+            view._minus.Rect().At(0, 0.5f, 316, 0, 100, 100);
             view._slider = _kit.Slider(root.transform, "Slider", 0, 1);
-            view._slider.GetComponent<RectTransform>().StretchMiddle(436, 124, 100);
+            view._slider.Rect().StretchMiddle(436, 124, 100);
             view._plus = _kit.IconButton(root.transform, "Plus", "plus", 48);
-            view._plus.GetComponent<RectTransform>().At(1, 0.5f, -4, 0, 100, 100);
+            view._plus.Rect().At(1, 0.5f, -4, 0, 100, 100);
             return Save(view);
+        }
+
+        private RankRow RankRow()
+        {
+            var root = UiKit.Node(null, "RankRow").Top(0, 0, 0, RankRowHeight);
+            var view = root.gameObject.AddComponent<RankRow>();
+            view._theme = Theme;
+            _kit.Image(root, "Plate", "panel", Theme.PanelRaised).rectTransform.Fill(0, 4, 0, 4);
+            var highlight = _kit.Image(root, "Highlight", "panelline", Theme.Accent);
+            highlight.rectTransform.Fill(0, 4, 0, 4);
+            view._highlight = highlight.gameObject;
+            view._rank = _kit.Text(root, "Rank", 32, Theme.TextMuted, TextAlignmentOptions.Right, true);
+            view._rank.rectTransform.Left(16, 116, 60);
+            view._name = _kit.Text(root, "Name", 34, Theme.Text, TextAlignmentOptions.Left, true);
+            view._name.rectTransform.Fill(160, 0, 360, 0);
+            view._role = _kit.Text(root, "Role", 30, Theme.TextMuted, TextAlignmentOptions.Left);
+            view._role.rectTransform.At(1, 0.5f, -190, 0, 150, 60);
+            view._power = _kit.Text(root, "Power", 34, Theme.Text, TextAlignmentOptions.Right, true);
+            view._power.rectTransform.At(1, 0.5f, -24, 0, 156, 60);
+            return Save(view);
+        }
+
+        private ChatRow ChatRow()
+        {
+            var root = UiKit.Node(null, "ChatRow").Top(0, 0, 0, ChatRowHeight);
+            var view = root.gameObject.AddComponent<ChatRow>();
+            view._theme = Theme;
+            var bubble = _kit.Image(root, "Bubble", "panel", Theme.PanelRaised);
+            view._bubble = bubble.rectTransform.Fill(0, 5, 0, 5);
+            view._author = _kit.Text(bubble.transform, "Author", 28, Theme.Accent, TextAlignmentOptions.Left, true);
+            view._author.rectTransform.Top(24, 280, 8, 38);
+            view._status = _kit.Text(bubble.transform, "Status", 28, Theme.TextMuted, TextAlignmentOptions.Right);
+            view._status.rectTransform.At(1, 1, -24, -8, 240, 38);
+            view._text = _kit.Text(bubble.transform, "Text", 30, Theme.Text, TextAlignmentOptions.TopLeft);
+            view._text.rectTransform.Fill(24, 4, 24, 46);
+            view._text.textWrappingMode = TextWrappingModes.Normal;
+            view._text.richText = false; // no tags from player input
+            return Save(view);
+        }
+
+        private GameObject TabMark(Button tab)
+        {
+            var mark = _kit.Image(tab.transform, "Mark", "bar", Theme.Accent);
+            mark.rectTransform.Bottom(24, 24, 6, 8);
+            return mark.gameObject;
+        }
+
+        private BadgeView Badge(Transform parent)
+        {
+            var badge = _kit.Image(parent, "Badge", "disc", Theme.Enemy);
+            badge.rectTransform.At(1, 1, 12, 12, 54, 54);
+            var view = badge.gameObject.AddComponent<BadgeView>();
+            view._count = _kit.Text(badge.transform, "Count", 30, Theme.Text, TextAlignmentOptions.Center, true);
+            view._count.rectTransform.Fill();
+            return view;
         }
 
         private LossRow LossRow()
@@ -361,7 +462,6 @@ namespace WarTable.EditorTools
             view._ourText.rectTransform.Top(0, 0, 4, 42);
             view._theirText.rectTransform.Top(0, 0, 4, 42);
 
-            // Three layers: track, what was sent (now lost), what is left.
             view._ourSent = LossBar(ours, "Sent", Theme.Track, Theme.Enemy, true);
             view._ourLeft = LossBar(ours, "Left", Color.clear, Theme.Player, true);
             view._theirSent = LossBar(theirs, "Sent", Theme.Track, Theme.Enemy, false);
@@ -372,7 +472,7 @@ namespace WarTable.EditorTools
         private BarView LossBar(Transform parent, string name, Color track, Color fill, bool fromRight)
         {
             var bar = _kit.Bar(parent, name, track, fill, fromRight);
-            bar.GetComponent<RectTransform>().Bottom(0, 0, 10, 26);
+            bar.Rect().Bottom(0, 0, 10, 26);
             return bar;
         }
 
@@ -385,7 +485,7 @@ namespace WarTable.EditorTools
 
             _kit.Label(root, "net.disconnect", 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(28, 150, 84, 100);
             view._offline = _kit.Toggle(root, "Offline");
-            view._offline.GetComponent<RectTransform>().At(1, 1, -28, -84, 100, 100);
+            view._offline.Rect().At(1, 1, -28, -84, 100, 100);
 
             view._latencyValue = LabSlider(root, "net.latency", 196, 1500, out view._latency);
             view._lossValue = LabSlider(root, "net.loss", 312, 60, out view._loss);
@@ -398,7 +498,7 @@ namespace WarTable.EditorTools
             var value = _kit.Text(parent, "Value", 30, Theme.Text, TextAlignmentOptions.Right, true);
             value.rectTransform.At(1, 1, -28, -top, 180, 40);
             slider = _kit.Slider(parent, "Slider", 0, max);
-            slider.GetComponent<RectTransform>().Top(28, 28, top + 24, 100);
+            slider.Rect().Top(28, 28, top + 24, 100);
             return value;
         }
 
@@ -425,6 +525,12 @@ namespace WarTable.EditorTools
             return view;
         }
 
+        /// <summary>Bottom sheet in portrait, centered window in landscape.</summary>
+        private T ModalScreen<T>(string name, int order, float height) where T : UiScreen =>
+            Screen<T>(name, order, modal: true,
+                portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, height),
+                landscape: Placement(0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0, 0, WideScreenWidth, height));
+
         private T Screen<T>(string name, int order, bool modal, OrientationLayout.Placement portrait, OrientationLayout.Placement landscape)
             where T : UiScreen
         {
@@ -449,11 +555,10 @@ namespace WarTable.EditorTools
             view._scrim = scrim;
             view._body = _kit.Panel(frame, "Body");
             view._closeButton = _kit.IconButton(view._body, "Close", "close", 52);
-            view._closeButton.GetComponent<RectTransform>().At(1, 1, -20, -20, 104, 104);
+            view._closeButton.Rect().At(1, 1, -20, -20, 104, 104);
             return view;
         }
 
-        /// <summary>Own canvas per screen: a ticking timer in one of them does not rebuild the others.</summary>
         private static RectTransform ScreenRoot(string name, int order)
         {
             var root = UiKit.Node(null, name).Fill();
@@ -499,7 +604,7 @@ namespace WarTable.EditorTools
             layout.Apply(landscape: false);
         }
 
-        private static T Nested<T>(T prefab, Transform parent, string name) where T : Component
+        internal static T Nested<T>(T prefab, Transform parent, string name) where T : Component
         {
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject, parent);
             instance.name = name;

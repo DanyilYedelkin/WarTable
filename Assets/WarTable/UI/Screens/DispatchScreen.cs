@@ -50,15 +50,14 @@ namespace WarTable.UI
             for (var i = 0; i < _rows.Length; i++) _rows[i].SetCount(army[(TroopType)i]);
         }
 
-        /// <summary>Runs on every slider step, hence no strings are built here.</summary>
         public void SetSummary(Army army, int garrisonPower, Forecast forecast, double travelSeconds)
         {
             var power = army.Power;
-            Write(_ourPower, _text.Clear().AppendInt(power));
-            Write(_theirPower, _text.Clear().AppendInt(garrisonPower));
-            Write(_carry, _text.Clear().AppendCompact(army.CarryCapacity));
-            if (army.IsEmpty) Write(_travelTime, _text.Clear().Append('-'));
-            else Write(_travelTime, _text.Clear().AppendDuration(travelSeconds));
+            _ourPower.SetText(_text.Clear().AppendInt(power));
+            _theirPower.SetText(_text.Clear().AppendInt(garrisonPower));
+            _carry.SetText(_text.Clear().AppendCompact(army.CarryCapacity));
+            if (army.IsEmpty) _travelTime.SetText(_text.Clear().Append('-'));
+            else _travelTime.SetText(_text.Clear().AppendDuration(travelSeconds));
 
             _balance.Set(power + garrisonPower > 0 ? power / (float)(power + garrisonPower) : 0);
             _balance.SetColor(_theme.ForecastColor(forecast));
@@ -66,7 +65,5 @@ namespace WarTable.UI
             _forecast.color = _theme.ForecastColor(forecast);
             _sendButton.interactable = !army.IsEmpty;
         }
-
-        private static void Write(TMP_Text label, TextBuffer text) => label.SetCharArray(text.Chars, 0, text.Length);
     }
 }

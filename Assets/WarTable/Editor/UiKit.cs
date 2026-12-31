@@ -5,10 +5,6 @@ using WarTable.UI;
 
 namespace WarTable.EditorTools
 {
-    /// <summary>
-    /// Vocabulary for building uGUI hierarchies in code. Everything is placed with anchors and there are no
-    /// layout groups, so the finished prefabs never trigger a layout pass at runtime.
-    /// </summary>
     internal sealed class UiKit
     {
         public const float ShortSide = 1080f;
@@ -41,7 +37,6 @@ namespace WarTable.EditorTools
             return image;
         }
 
-        /// <summary>Panel with a thin outline that swallows touches.</summary>
         public RectTransform Panel(Transform parent, string name)
         {
             var panel = Node(parent, name).Fill();
@@ -58,7 +53,6 @@ namespace WarTable.EditorTools
             return node.gameObject.AddComponent<RaycastArea>();
         }
 
-        /// <summary>Text that a view fills in at runtime. It stays empty in the prefab.</summary>
         public TMP_Text Text(Transform parent, string name, float size, Color color, TextAlignmentOptions alignment, bool bold = false)
         {
             var text = Node(parent, name).gameObject.AddComponent<TextMeshProUGUI>();
@@ -124,7 +118,7 @@ namespace WarTable.EditorTools
         {
             const float handle = 60;
             var root = Node(parent, name);
-            Blocker(root); // the whole height reacts, not only the thin track
+            Blocker(root);
 
             Image(root, "Track", "bar", Theme.Track).rectTransform.StretchMiddle(0, 0, 16);
             var fillArea = Node(root, "FillArea").StretchMiddle(0, 0, 16);
@@ -160,6 +154,57 @@ namespace WarTable.EditorTools
             return toggle;
         }
 
+        public VirtualList List(Transform parent, string name, VirtualRow rowPrefab, float rowHeight)
+        {
+            var root = Node(parent, name);
+            Blocker(root);
+            var viewport = Node(root, "Viewport").Fill();
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var content = Node(viewport, "Content").Top(0, 0, 0, 0);
+
+            var scroll = root.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.scrollSensitivity = 30;
+
+            var list = root.gameObject.AddComponent<VirtualList>();
+            list._scroll = scroll;
+            list._rowPrefab = rowPrefab;
+            list._rowHeight = rowHeight;
+            return list;
+        }
+
+        public TextField InputField(Transform parent, string name, string placeholderKey, int maxLength)
+        {
+            var background = Image(parent, name, "panel", Theme.Track);
+            background.raycastTarget = true;
+            var viewport = Node(background.transform, "TextArea").Fill(28, 10, 28, 10);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var placeholder = Label(viewport, placeholderKey, 34, Theme.TextMuted, TextAlignmentOptions.Left);
+            placeholder.rectTransform.Fill();
+            var text = Text(viewport, "Text", 34, Theme.Text, TextAlignmentOptions.Left);
+            text.rectTransform.Fill();
+            text.overflowMode = TextOverflowModes.Overflow;
+
+            var input = background.gameObject.AddComponent<TextField>();
+            input.targetGraphic = background;
+            input.colors = Tint(input.colors);
+            input.textViewport = viewport;
+            input.textComponent = text;
+            input.placeholder = placeholder;
+            input.pointSize = text.fontSize;
+            input.lineType = TMP_InputField.LineType.SingleLine;
+            input.characterLimit = maxLength;
+            input.richText = false;
+            input.customCaretColor = true;
+            input.caretColor = Theme.Accent;
+            input.caretWidth = 3;
+            input.selectionColor = new Color(Theme.Player.r, Theme.Player.g, Theme.Player.b, 0.45f);
+            text.text = string.Empty; // TMP leaves a zero-width space here
+            return input;
+        }
+
         public StatCell StatCell(Transform parent, string name)
         {
             var background = Image(parent, name, "panel", Theme.PanelRaised);
@@ -172,7 +217,6 @@ namespace WarTable.EditorTools
             return cell;
         }
 
-        /// <summary>A row of equal cells that divide the width between them.</summary>
         public StatCell[] StatRow(Transform parent, string name, float top, float inset, int count)
         {
             var row = Node(parent, name).Top(inset, inset, top, 84);
@@ -180,7 +224,7 @@ namespace WarTable.EditorTools
             for (var i = 0; i < count; i++)
             {
                 cells[i] = StatCell(row, "Cell" + i);
-                cells[i].GetComponent<RectTransform>().Column(i, count, 12);
+                cells[i].Rect().Column(i, count, 12);
             }
             return cells;
         }
@@ -197,9 +241,11 @@ namespace WarTable.EditorTools
         }
     }
 
-    /// <summary>Anchoring shortcuts. Distances are positive inwards from the named edge.</summary>
+    /// <summary>Offsets are positive inwards.</summary>
     internal static class RectExtensions
     {
+        public static RectTransform Rect(this Component component) => (RectTransform)component.transform;
+
         public static RectTransform Fill(this RectTransform rect, float left = 0, float bottom = 0, float right = 0, float top = 0)
         {
             rect.anchorMin = Vector2.zero;
@@ -209,7 +255,6 @@ namespace WarTable.EditorTools
             return rect;
         }
 
-        /// <summary>Full width, hanging from the top edge.</summary>
         public static RectTransform Top(this RectTransform rect, float left, float right, float top, float height)
         {
             rect.pivot = new Vector2(0.5f, 1);
@@ -220,7 +265,6 @@ namespace WarTable.EditorTools
             return rect;
         }
 
-        /// <summary>Full width, standing on the bottom edge.</summary>
         public static RectTransform Bottom(this RectTransform rect, float left, float right, float bottom, float height)
         {
             rect.pivot = new Vector2(0.5f, 0);
@@ -240,7 +284,7 @@ namespace WarTable.EditorTools
             return rect;
         }
 
-        /// <summary>Fixed size in a corner or on an edge. The pivot matches the anchor.</summary>
+        /// <summary>Fixed size, pivot equals the anchor.</summary>
         public static RectTransform At(this RectTransform rect, float anchorX, float anchorY, float x, float y, float width, float height)
         {
             var anchor = new Vector2(anchorX, anchorY);
@@ -259,7 +303,7 @@ namespace WarTable.EditorTools
         {
             rect.anchorMin = new Vector2(index / (float)count, 0);
             rect.anchorMax = new Vector2((index + 1) / (float)count, 1);
-            // The outer cells give up less, so that all of them end up equally wide.
+            // split the gaps so that all columns have the same width
             rect.offsetMin = new Vector2(gap * index / count, 0);
             rect.offsetMax = new Vector2(-gap * (count - 1 - index) / count, 0);
             return rect;

@@ -4,7 +4,6 @@ namespace WarTable.Core
     {
         private const int Steps = 20;
 
-        /// <summary>The smallest proportional share of the army that is expected to win. Everything, if nothing smaller will do.</summary>
         public static Army Recommend(Army available, Army garrison)
         {
             for (var step = 1; step < Steps; step++)

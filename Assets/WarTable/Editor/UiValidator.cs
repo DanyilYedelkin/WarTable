@@ -10,13 +10,9 @@ using WarTable.UI;
 
 namespace WarTable.EditorTools
 {
-    /// <summary>
-    /// Catches the usual UI mistakes in prefabs before a reviewer or a player does.
-    /// Runs from the menu and as an edit-mode test, so CI fails on a broken prefab.
-    /// </summary>
     public static class UiValidator
     {
-        /// <summary>In canvas units, where 1080 is the short side of the screen.</summary>
+        /// <summary>Canvas units, the short side is 1080.</summary>
         private const float MinTouchSize = 96f;
 
         public readonly struct Issue
@@ -88,7 +84,7 @@ namespace WarTable.EditorTools
         {
             if (!transform.TryGetComponent<Selectable>(out _)) return;
             var rect = (RectTransform)transform;
-            // A stretched axis depends on the parent and says nothing in a prefab.
+            // stretched size depends on the parent
             if (Mathf.Approximately(rect.anchorMin.x, rect.anchorMax.x) && rect.sizeDelta.x < MinTouchSize)
                 report($"Touch target is {rect.sizeDelta.x:0} wide, the minimum is {MinTouchSize:0}");
             if (Mathf.Approximately(rect.anchorMin.y, rect.anchorMax.y) && rect.sizeDelta.y < MinTouchSize)
@@ -111,7 +107,9 @@ namespace WarTable.EditorTools
             for (; type != null; type = type.BaseType)
             {
                 var field = type.GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
-                if (field != null) return field.IsDefined(typeof(OptionalAttribute), true);
+                if (field == null) continue;
+                // skip fields of Unity's own base classes, e.g. Graphic.m_Material
+                return type.Assembly != typeof(UiScreen).Assembly || field.IsDefined(typeof(OptionalAttribute), true);
             }
             return false;
         }
