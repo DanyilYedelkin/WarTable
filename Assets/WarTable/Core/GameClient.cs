@@ -55,14 +55,15 @@ namespace WarTable.Core
             _timeout = timeout;
             _maxAttempts = maxAttempts;
             HomeId = world.HomeId;
-            _confirmed = new PlayerState(default, default, Array.Empty<March>(), Array.Empty<Rally>(), 0);
+            _confirmed = new PlayerState(default, default, Array.Empty<March>(), Array.Empty<Rally>(), 0, Array.Empty<March>());
 
             transport.ConnectionChanged += OnConnectionChanged;
             transport.MessageReceived += OnMessage;
         }
 
         public event Action PlayerChanged;
-        public event Action<MapNode> NodeChanged;
+        /// <summary>The node before and after the change.</summary>
+        public event Action<MapNode, MapNode> NodeChanged;
         public event Action<BattleReport> ReportReceived;
         public event Action<ConnectionStatus> StatusChanged;
         public event Action<OrderError> OrderFailed;
@@ -72,11 +73,27 @@ namespace WarTable.Core
         public int HomeId { get; }
         public ConnectionStatus Status { get; private set; } = ConnectionStatus.Syncing;
         public Army AvailableArmy { get; private set; }
+        /// <summary>At home and on the way.</summary>
+        public Army TotalArmy
+        {
+            get
+            {
+                var total = AvailableArmy;
+                for (var i = 0; i < _marches.Count; i++) total += _marches[i].Army;
+                for (var i = 0; i < _rallies.Count; i++)
+                {
+                    if (_rallies[i].IsActive) total += _rallies[i].PlayerArmy;
+                }
+                return total;
+            }
+        }
         public ResourceBundle Resources => _confirmed.Resources;
         public int MarchSlots => _confirmed.MarchSlots;
         public int UsedSlots => DispatchRules.CountUsedSlots(_marches, _rallies);
         public IReadOnlyList<March> Marches => _marches;
         public IReadOnlyList<Rally> Rallies => _rallies;
+        /// <summary>Armies of other players.</summary>
+        public IReadOnlyList<March> Traffic => _confirmed.Traffic;
         public IReadOnlyList<MapNode> Nodes => _nodes;
         public IReadOnlyList<BattleReport> Reports => _reports;
         public IReadOnlyList<ChatEntry> Chat => _chat;
@@ -91,7 +108,7 @@ namespace WarTable.Core
 
         public OrderError Dispatch(int nodeId, Army army)
         {
-            var error = DispatchRules.Validate(_nodes, nodeId, army, AvailableArmy, UsedSlots, MarchSlots);
+            var error = DispatchRules.Validate(_nodes, nodeId, army, AvailableArmy, UsedSlots, MarchSlots, _now);
             if (error != OrderError.None) return error;
 
             var key = _nextKey++;
@@ -107,9 +124,22 @@ namespace WarTable.Core
             return OrderError.None;
         }
 
+        public OrderError Recall(long marchKey)
+        {
+            if (IsRecalling(marchKey)) return OrderError.InProgress;
+            var error = DispatchRules.ValidateRecall(_marches, marchKey);
+            if (error != OrderError.None) return error;
+
+            Submit(new InFlight { Request = ClientRequest.Recall(_nextKey++, marchKey) });
+            Recompute();
+            return OrderError.None;
+        }
+
+        public bool IsRecalling(long marchKey) => _inFlight.Exists(order => order.Request.MarchKey == marchKey);
+
         public OrderError StartRally(int nodeId, Army army, int gatherSeconds)
         {
-            var error = RallyRules.ValidateStart(_nodes, nodeId, gatherSeconds, army, AvailableArmy, _rallies, UsedSlots, MarchSlots);
+            var error = RallyRules.ValidateStart(_nodes, nodeId, gatherSeconds, army, AvailableArmy, _rallies, UsedSlots, MarchSlots, _now);
             if (error != OrderError.None) return error;
 
             var key = _nextKey++;
@@ -329,9 +359,10 @@ namespace WarTable.Core
 
         private void SetNode(MapNode node)
         {
-            if (ReferenceEquals(_nodes[node.Id], node)) return;
+            var before = _nodes[node.Id];
+            if (ReferenceEquals(before, node)) return;
             _nodes[node.Id] = node;
-            NodeChanged?.Invoke(node);
+            NodeChanged?.Invoke(before, node);
         }
 
         private void AddReport(BattleReport report)

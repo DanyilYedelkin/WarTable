@@ -18,7 +18,8 @@ namespace WarTable.UI
         [SerializeField] internal TMP_Text _theirPower;
         [SerializeField] internal TMP_Text _forecast;
         [SerializeField] internal TMP_Text _travelTime;
-        [SerializeField] internal TMP_Text _carry;
+        [SerializeField] internal GameObject _lootInfo;
+        [SerializeField] internal TMP_Text _loot;
         [SerializeField] internal Button _sendButton;
         [SerializeField] internal TMP_Text _sendLabel;
         [SerializeField] internal GameObject _travelInfo;
@@ -72,21 +73,33 @@ namespace WarTable.UI
             for (var i = 0; i < _rows.Length; i++) _rows[i].SetCount(army[(TroopType)i]);
         }
 
-        public void SetSummary(Army army, Army allies, int garrisonPower, Forecast forecast, double travelSeconds)
+        /// <param name="power">With everyone who fights on the same side.</param>
+        public void SetSummary(Army army, int power, int theirPower, Forecast forecast, double travelSeconds)
         {
-            var power = army.Power + allies.Power;
             _ourPower.SetText(_text.Clear().AppendInt(power));
-            _theirPower.SetText(_text.Clear().AppendInt(garrisonPower));
-            _carry.SetText(_text.Clear().AppendCompact(army.CarryCapacity));
+            _theirPower.SetText(_text.Clear().AppendInt(theirPower));
             if (army.IsEmpty) _travelTime.SetText(_text.Clear().Append('-'));
             else _travelTime.SetText(_text.Clear().AppendDuration(travelSeconds));
 
-            _balance.Set(power + garrisonPower > 0 ? power / (float)(power + garrisonPower) : 0);
+            _balance.Set(power + theirPower > 0 ? power / (float)(power + theirPower) : 0);
             _balance.SetColor(_theme.ForecastColor(forecast));
-            _forecast.text = Loc.Forecast(forecast);
-            _forecast.color = _theme.ForecastColor(forecast);
+            SetVerdict(Loc.Forecast(forecast), _theme.ForecastColor(forecast));
             _sendButton.interactable = !army.IsEmpty;
         }
+
+        public void SetVerdict(string text, Color color)
+        {
+            _forecast.text = text;
+            _forecast.color = color;
+        }
+
+        public void SetLoot(int expected, int capacity)
+        {
+            _lootInfo.SetActive(true);
+            _loot.SetText(_text.Clear().AppendCompact(expected).Append(" / ").AppendCompact(capacity));
+        }
+
+        public void HideLoot() => _lootInfo.SetActive(false);
 
         private void PickGatherTime(int option)
         {

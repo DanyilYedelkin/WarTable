@@ -11,6 +11,7 @@ namespace WarTable.UI
         private const float WheelStep = 1.15f;
         private const float MinFlingSpeed = 250f;
         private const float MaxFlingSpeed = 6000f;
+        private const float GrabDelay = 0.18f;
 
         private struct Pointer
         {
@@ -24,8 +25,19 @@ namespace WarTable.UI
         private Vector2 _velocity;
         private float _lastDragTime;
         private MapViewport _viewport;
+        private int _heldPointer;
+        private float _heldSince;
+        private bool _isHolding;
+        private bool _isGrabbing;
 
         public event Action<Vector2> Tapped;
+        /// <summary>The finger rested on something that can be pulled. Until GrabEnded it doesn't move the map.</summary>
+        public event Action<Vector2> Grabbed;
+        public event Action<Vector2> GrabMoved;
+        /// <summary>True if the gesture was finished, false if it was interrupted.</summary>
+        public event Action<bool> GrabEnded;
+
+        public Func<Vector2, bool> CanGrab { get; set; }
 
         public void Bind(MapViewport viewport) => _viewport = viewport;
 
@@ -35,19 +47,46 @@ namespace WarTable.UI
             _velocity = Vector2.zero;
             if (_pointerCount == 0) _pinched = false;
             if (_pointerCount == _pointers.Length || IndexOf(eventData.pointerId) >= 0) return;
-            _pointers[_pointerCount++] = new Pointer { Id = eventData.pointerId, Position = ToView(eventData.position) };
-            if (_pointerCount == 2) _pinched = true;
+            var position = ToView(eventData.position);
+            _pointers[_pointerCount++] = new Pointer { Id = eventData.pointerId, Position = position };
+            if (_pointerCount == 2)
+            {
+                _pinched = true;
+                EndGrab(false);
+                return;
+            }
+            _isHolding = CanGrab != null && CanGrab(position);
+            _heldPointer = eventData.pointerId;
+            _heldSince = Time.unscaledTime;
+        }
+
+        public void Tick()
+        {
+            if (!_isHolding || _isGrabbing || Time.unscaledTime - _heldSince < GrabDelay) return;
+            _isGrabbing = true;
+            Grabbed?.Invoke(_pointers[0].Position);
+        }
+
+        private void EndGrab(bool isFinished)
+        {
+            _isHolding = false;
+            if (!_isGrabbing) return;
+            _isGrabbing = false;
+            GrabEnded?.Invoke(isFinished);
         }
 
         public void OnPointerUp(PointerEventData eventData)
         {
             var index = IndexOf(eventData.pointerId);
             if (index < 0) return;
+            if (_isGrabbing) GrabMoved?.Invoke(ToView(eventData.position));
+            if (eventData.pointerId == _heldPointer) EndGrab(true);
             _pointers[index] = _pointers[--_pointerCount];
         }
 
         public void OnBeginDrag(PointerEventData eventData)
         {
+            if (!_isGrabbing) _isHolding = false; // moved at once, so this is panning
             // otherwise the map jumps by the drag threshold
             var index = IndexOf(eventData.pointerId);
             if (index >= 0) _pointers[index].Position = ToView(eventData.position);
@@ -59,6 +98,12 @@ namespace WarTable.UI
             if (index < 0) return;
 
             var position = ToView(eventData.position);
+            if (_isGrabbing)
+            {
+                _pointers[index].Position = position;
+                GrabMoved?.Invoke(position);
+                return;
+            }
             var previous = _pointers[index].Position;
 
             if (_pointerCount == 1)
@@ -98,7 +143,11 @@ namespace WarTable.UI
             Tapped?.Invoke(ToView(eventData.position));
         }
 
-        private void OnDisable() => _pointerCount = 0;
+        private void OnDisable()
+        {
+            EndGrab(false);
+            _pointerCount = 0;
+        }
 
         private void TrackVelocity(Vector2 delta)
         {

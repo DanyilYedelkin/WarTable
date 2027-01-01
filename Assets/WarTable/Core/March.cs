@@ -7,7 +7,17 @@ namespace WarTable.Core
         Pending,
         Outbound,
         Returning,
-        Rally
+        Rally,
+        /// <summary>Guards the base of an ally until it is recalled.</summary>
+        Stationed
+    }
+
+    public enum TurnBackReason
+    {
+        None,
+        Recalled,
+        Shielded,
+        AlreadyTaken
     }
 
     public sealed class March
@@ -22,9 +32,12 @@ namespace WarTable.Core
         public readonly MarchPhase Phase;
         public readonly double StartAt;
         public readonly double EndAt;
+        public readonly NodeOwner Owner;
+        /// <summary>Set if the army returns without having reached its goal.</summary>
+        public readonly TurnBackReason TurnBack;
 
         public March(long key, int targetId, Float2 from, Float2 to, Army army, ResourceBundle loot,
-            MarchPhase phase, double startAt, double endAt)
+            MarchPhase phase, double startAt, double endAt, NodeOwner owner = NodeOwner.Player, TurnBackReason turnBack = TurnBackReason.None)
         {
             Key = key;
             TargetId = targetId;
@@ -35,10 +48,16 @@ namespace WarTable.Core
             Phase = phase;
             StartAt = startAt;
             EndAt = endAt;
+            Owner = owner;
+            TurnBack = turnBack;
         }
+
+        public bool IsGuarding(int nodeId) => Phase == MarchPhase.Stationed && TargetId == nodeId;
+        public bool CanBeRecalled => Phase == MarchPhase.Outbound || Phase == MarchPhase.Stationed;
 
         public float Progress(double now)
         {
+            if (Phase == MarchPhase.Stationed) return 1;
             if (Phase == MarchPhase.Pending || EndAt <= StartAt) return 0;
             return (float)Math.Clamp((now - StartAt) / (EndAt - StartAt), 0, 1);
         }
@@ -49,6 +68,20 @@ namespace WarTable.Core
             return Phase == MarchPhase.Returning ? Float2.Lerp(To, From, t) : Float2.Lerp(From, To, t);
         }
 
+        public March Station() => With(MarchPhase.Stationed, To, Army, default, EndAt, EndAt, TurnBackReason.None);
+
+        public March WithArmy(Army army) => With(Phase, To, army, Loot, StartAt, EndAt, TurnBack);
+
+        /// <summary>Goes home from where the army is at that time.</summary>
+        public March Return(Army survivors, ResourceBundle loot, double at, TurnBackReason reason = TurnBackReason.None)
+        {
+            var position = PositionAt(at);
+            return With(MarchPhase.Returning, position, survivors, loot, at, at + TravelSeconds(From, position, survivors), reason);
+        }
+
+        private March With(MarchPhase phase, Float2 to, Army army, ResourceBundle loot, double startAt, double endAt, TurnBackReason reason) =>
+            new March(Key, TargetId, From, to, army, loot, phase, startAt, endAt, Owner, reason);
+
         public static double TravelSeconds(Float2 from, Float2 to, Army army)
         {
             var speed = army.Speed;
@@ -56,26 +89,35 @@ namespace WarTable.Core
         }
     }
 
+    public enum BattleKind
+    {
+        Attack,
+        /// <summary>The player helped an ally to hold a base.</summary>
+        Defence
+    }
+
     public sealed class BattleReport
     {
         public readonly int Id;
         public readonly int NodeId;
+        public readonly BattleKind Kind;
         public readonly bool Victory;
         public readonly Army Attacker;
         public readonly Army Defender;
         public readonly Army AttackerLosses;
         public readonly Army DefenderLosses;
-        /// <summary>The player's part. The same as Attacker unless it was a rally.</summary>
+        /// <summary>The player's part. The same as Ours unless others fought along.</summary>
         public readonly Army OwnArmy;
         public readonly Army OwnLosses;
         public readonly ResourceBundle Loot;
 
-        public BattleReport(int id, int nodeId, Army attacker, Army defender, BattleOutcome outcome, ResourceBundle loot,
+        public BattleReport(int id, int nodeId, BattleKind kind, Army attacker, Army defender, BattleOutcome outcome, ResourceBundle loot,
             Army ownArmy, Army ownLosses)
         {
             Id = id;
             NodeId = nodeId;
-            Victory = outcome.AttackerWon;
+            Kind = kind;
+            Victory = outcome.AttackerWon == (kind == BattleKind.Attack);
             Attacker = attacker;
             Defender = defender;
             AttackerLosses = outcome.AttackerLosses;
@@ -85,6 +127,10 @@ namespace WarTable.Core
             OwnLosses = ownLosses;
         }
 
-        public bool IsShared => !OwnArmy.Equals(Attacker);
+        public Army Ours => Kind == BattleKind.Attack ? Attacker : Defender;
+        public Army OurLosses => Kind == BattleKind.Attack ? AttackerLosses : DefenderLosses;
+        public Army Theirs => Kind == BattleKind.Attack ? Defender : Attacker;
+        public Army TheirLosses => Kind == BattleKind.Attack ? DefenderLosses : AttackerLosses;
+        public bool IsShared => !OwnArmy.Equals(Ours);
     }
 }

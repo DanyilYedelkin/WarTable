@@ -7,10 +7,15 @@ namespace WarTable.UI
     public sealed class HudView : MonoBehaviour
     {
         [SerializeField] internal CanvasGroup _group;
+        [SerializeField] internal CommanderView _commander;
         [SerializeField] internal ResourcePill[] _resources;
         [SerializeField] internal MarchSlotView[] _slots;
+        [SerializeField] internal AlertView _alert;
         [SerializeField] internal CanvasGroup _statusChip;
         [SerializeField] internal TMP_Text _statusText;
+        [SerializeField] internal MiniMapView _miniMap;
+        [SerializeField] internal HomeArrowView _homeArrow;
+        [SerializeField] internal ChatPreviewView _chatPreview;
         [SerializeField] internal Button _homeButton;
         [SerializeField] internal Button _zoomInButton;
         [SerializeField] internal Button _zoomOutButton;
@@ -22,5 +27,6 @@ namespace WarTable.UI
         [SerializeField] internal NetLabPanel _netLab;
         [SerializeField] internal PerformancePanel _performance;
         [SerializeField] internal ToastView _toast;
+        [SerializeField] internal LootFlightView _loot;
     }
 }

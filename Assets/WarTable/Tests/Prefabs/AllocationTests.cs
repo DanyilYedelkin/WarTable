@@ -29,13 +29,13 @@ namespace WarTable.Tests
         public void DestroyCanvas() => Object.DestroyImmediate(_canvas);
 
         [Test]
-        public void PanningTheMap_DoesNotAllocate()
+        public void PanningTheMap_DoesNotAllocate([Values(60, 14)] float zoom)
         {
-            var world = WorldGenerator.Generate();
-            var viewport = new MapViewport(world.Size, 24, 120);
+            var world = WorldGenerator.Generate(roster: AllianceRoster.Generate(5000));
+            var viewport = new MapViewport(world.Size, 14, 120);
             var map = Place<MapView>("Map");
             map.Bind(viewport, world.Nodes, world.Size, world.HomeId);
-            viewport.JumpTo(new Float2(64, 64), 60);
+            viewport.JumpTo(new Float2(64, 64), zoom);
             var marches = new March[0];
 
             void Pan()
@@ -53,6 +53,25 @@ namespace WarTable.Tests
         }
 
         [Test]
+        public void PullingTheArrow_DoesNotAllocate()
+        {
+            var overlay = Place<MapView>("Map").Order;
+            overlay.ClearPlan();
+
+            void Pull()
+            {
+                for (var i = 0; i < 100; i++)
+                {
+                    overlay.Follow(Vector2.zero, new Vector2(i * 4, i % 20 * 10), 0.02f);
+                    Canvas.ForceUpdateCanvases();
+                }
+            }
+
+            Pull();
+            Assert.That(Pull, Is.Not.AllocatingGCMemory());
+        }
+
+        [Test]
         public void ScrollingTheRanking_DoesNotAllocate()
         {
             var list = Place<AllianceScreen>("AllianceScreen").GetComponentInChildren<VirtualList>();
@@ -66,6 +85,17 @@ namespace WarTable.Tests
 
             Scroll();
             Assert.That(Scroll, Is.Not.AllocatingGCMemory());
+        }
+
+        [Test]
+        public void WaitingServer_DoesNotAllocate()
+        {
+            var world = WorldGenerator.Generate(roster: AllianceRoster.Generate(5000));
+            var server = new FakeServer(world, new Army(100, 0, 0, 0), default, new NetworkConditions(),
+                activity: new WorldActivity { RallyInterval = 90, AttackInterval = 150, Gatherers = 3 });
+            for (var second = 0; second < 30; second++) server.Tick(second);
+
+            Assert.That(() => server.Tick(29), Is.Not.AllocatingGCMemory());
         }
 
         private T Place<T>(string prefab) where T : Component

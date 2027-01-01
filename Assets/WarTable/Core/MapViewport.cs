@@ -8,6 +8,8 @@ namespace WarTable.Core
         private const float FlingDamping = 5f;
         private const float FocusSharpness = 9f;
         private const float RestSpeed = 4f;
+        private const float TableStartZoom = 31f;
+        private const float TableZoom = 21f;
 
         private readonly float _worldSize;
         private readonly float _minZoom;
@@ -29,6 +31,8 @@ namespace WarTable.Core
         public Float2 Center { get; private set; }
         /// <summary>Canvas units per tile.</summary>
         public float Zoom { get; private set; }
+        /// <summary>0 is the usual map, 1 is the strategic view. Depends only on the zoom.</summary>
+        public float TableBlend => Math.Clamp((TableStartZoom - Zoom) / (TableStartZoom - TableZoom), 0, 1);
         public Float2 ViewSize { get; private set; }
         /// <summary>Incremented on every visible change.</summary>
         public int Version { get; private set; }

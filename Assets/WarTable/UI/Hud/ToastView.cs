@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using WarTable.Core;
 
 namespace WarTable.UI
 {
@@ -27,6 +28,14 @@ namespace WarTable.UI
         {
             if (_queue.Count >= MaxQueued) _queue.Dequeue();
             _queue.Enqueue((text, color));
+        }
+
+        /// <summary>Returns false if there is no error.</summary>
+        public bool ShowError(OrderError error, UiTheme theme)
+        {
+            if (error == OrderError.None) return false;
+            Show(Loc.Error(error), theme.Enemy);
+            return true;
         }
 
         public void Tick(float deltaTime, bool isCovered)

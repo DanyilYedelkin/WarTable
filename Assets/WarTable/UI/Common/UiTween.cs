@@ -9,6 +9,14 @@ namespace WarTable.UI
         void SetTweenValue(float value);
     }
 
+    public enum Ease
+    {
+        Out,
+        /// <summary>Goes a little too far and returns.</summary>
+        Back,
+        Linear
+    }
+
     /// <summary>Minimal tweens without allocations. A new tween replaces the running one on the same target and channel.</summary>
     public static class UiTween
     {
@@ -24,6 +32,7 @@ namespace WarTable.UI
         {
             public UnityEngine.Object Target;
             public Channel Channel;
+            public Ease Ease;
             public Vector2 From;
             public Vector2 To;
             public float Duration;
@@ -35,18 +44,21 @@ namespace WarTable.UI
 
         public static bool IsPlaying => Entries.Count > 0;
 
+        /// <summary>Fades stay, everything else jumps to the end.</summary>
+        public static bool IsMotionReduced { get; set; }
+
         public static void Alpha(CanvasGroup target, float from, float to, float duration, float delay = 0, Action done = null) =>
-            Add(target, Channel.Alpha, new Vector2(from, 0), new Vector2(to, 0), duration, delay, done);
+            Add(target, Channel.Alpha, new Vector2(from, 0), new Vector2(to, 0), duration, delay, Ease.Out, done);
 
         public static void Position(RectTransform target, Vector2 from, Vector2 to, float duration, float delay = 0) =>
-            Add(target, Channel.Position, from, to, duration, delay, null);
+            Move(target, Channel.Position, from, to, duration, delay, Ease.Out, null);
 
-        public static void Scale(Transform target, float from, float to, float duration, float delay = 0) =>
-            Add(target, Channel.Scale, new Vector2(from, 0), new Vector2(to, 0), duration, delay, null);
+        public static void Scale(Transform target, float from, float to, float duration, float delay = 0, Ease ease = Ease.Out) =>
+            Move(target, Channel.Scale, new Vector2(from, 0), new Vector2(to, 0), duration, delay, ease, null);
 
-        public static void Value<T>(T target, float from, float to, float duration, float delay = 0)
+        public static void Value<T>(T target, float from, float to, float duration, float delay = 0, Ease ease = Ease.Out, Action done = null)
             where T : MonoBehaviour, ITweenValue =>
-            Add(target, Channel.Value, new Vector2(from, 0), new Vector2(to, 0), duration, delay, null);
+            Move(target, Channel.Value, new Vector2(from, 0), new Vector2(to, 0), duration, delay, ease, done);
 
         public static void Tick(float deltaTime)
         {
@@ -68,7 +80,7 @@ namespace WarTable.UI
                 }
 
                 var t = entry.Duration > 0 ? Mathf.Clamp01(entry.Elapsed / entry.Duration) : 1f;
-                Apply(entry, EaseOut(t));
+                Apply(entry, Evaluate(entry.Ease, t));
                 if (t < 1f)
                 {
                     Entries[i] = entry;
@@ -80,7 +92,27 @@ namespace WarTable.UI
             }
         }
 
-        private static void Add(UnityEngine.Object target, Channel channel, Vector2 from, Vector2 to, float duration, float delay, Action done)
+        /// <summary>Everything inside the object reaches its end on the next tick.</summary>
+        public static void Complete(Transform root)
+        {
+            for (var i = 0; i < Entries.Count; i++)
+            {
+                var entry = Entries[i];
+                if (!(entry.Target is Component component) || component == null || !component.transform.IsChildOf(root)) continue;
+                entry.Elapsed = entry.Duration;
+                Entries[i] = entry;
+            }
+        }
+
+        private static void Move(UnityEngine.Object target, Channel channel, Vector2 from, Vector2 to, float duration, float delay,
+            Ease ease, Action done)
+        {
+            if (IsMotionReduced) Add(target, channel, to, to, 0, 0, ease, done);
+            else Add(target, channel, from, to, duration, delay, ease, done);
+        }
+
+        private static void Add(UnityEngine.Object target, Channel channel, Vector2 from, Vector2 to, float duration, float delay,
+            Ease ease, Action done)
         {
             for (var i = Entries.Count - 1; i >= 0; i--)
             {
@@ -90,7 +122,7 @@ namespace WarTable.UI
             var entry = new Entry
             {
                 Target = target, Channel = channel, From = from, To = to,
-                Duration = duration, Elapsed = -delay, Done = done
+                Duration = duration, Elapsed = -delay, Ease = ease, Done = done
             };
             Apply(entry, 0);
             Entries.Add(entry);
@@ -116,13 +148,23 @@ namespace WarTable.UI
             }
         }
 
-        private static float EaseOut(float t)
+        private static float Evaluate(Ease ease, float t)
         {
-            var inverse = 1 - t;
-            return 1 - inverse * inverse * inverse;
+            const float overshoot = 1.7f;
+            var left = 1 - t;
+            switch (ease)
+            {
+                case Ease.Linear: return t;
+                case Ease.Back: return 1 + left * left * (overshoot - (overshoot + 1) * left);
+                default: return 1 - left * left * left;
+            }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() => Entries.Clear();
+        private static void ResetStatics()
+        {
+            Entries.Clear();
+            IsMotionReduced = false;
+        }
     }
 }

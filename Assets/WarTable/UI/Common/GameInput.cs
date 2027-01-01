@@ -12,6 +12,8 @@ namespace WarTable.UI
         public static bool BackPressed { get; private set; }
         /// <summary>Gamepad X.</summary>
         public static bool MapSelectPressed { get; private set; }
+        /// <summary>Gamepad Y.</summary>
+        public static bool MapOrderPressed { get; private set; }
         public static Vector2 MapPan { get; private set; }
         public static float MapZoom { get; private set; }
         public static int PageStep { get; private set; }
@@ -40,6 +42,7 @@ namespace WarTable.UI
         {
             BackPressed = false;
             MapSelectPressed = false;
+            MapOrderPressed = false;
             MapPan = Vector2.zero;
             MapZoom = 0;
             PageStep = 0;
@@ -71,6 +74,7 @@ namespace WarTable.UI
             {
                 BackPressed |= gamepad.buttonEast.wasPressedThisFrame;
                 MapSelectPressed = gamepad.buttonWest.wasPressedThisFrame;
+                MapOrderPressed = gamepad.buttonNorth.wasPressedThisFrame;
                 MapPan = gamepad.rightStick.ReadValue();
                 MapZoom = gamepad.rightTrigger.ReadValue() - gamepad.leftTrigger.ReadValue();
                 navigated |= gamepad.leftStick.ReadValue().sqrMagnitude > 0.25f || MapPan.sqrMagnitude > 0.05f ||
@@ -89,7 +93,7 @@ namespace WarTable.UI
             if (navigated) IsNavigating = true;
             else if (pointed) IsNavigating = false;
 
-            var isIdle = !navigated && !pointed && !held && !BackPressed && !MapSelectPressed;
+            var isIdle = !navigated && !pointed && !held && !BackPressed && !MapSelectPressed && !MapOrderPressed;
             IdleTime = isIdle ? IdleTime + Time.unscaledDeltaTime : 0;
         }
     }

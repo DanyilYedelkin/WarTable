@@ -8,6 +8,7 @@ namespace WarTable.UI
     public sealed class LossRow : MonoBehaviour
     {
         [SerializeField] internal UiTheme _theme;
+        [SerializeField] internal CanvasGroup _group;
         [SerializeField] internal Image _icon;
         [SerializeField] internal BarView _ourSent;
         [SerializeField] internal BarView _ourLeft;
@@ -20,6 +21,7 @@ namespace WarTable.UI
 
         public void Set(TroopType type, int ours, int ourLosses, int theirs, int theirLosses, int scale, float delay)
         {
+            UiTween.Alpha(_group, 0, 1, 0.2f, delay);
             _icon.sprite = _theme.TroopIcons[(int)type];
             Side(_ourSent, _ourLeft, _ourText, ours, ourLosses, scale, delay);
             Side(_theirSent, _theirLeft, _theirText, theirs, theirLosses, scale, delay);
@@ -29,8 +31,7 @@ namespace WarTable.UI
         {
             var full = count / (float)scale;
             sent.Set(full);
-            if (_theme.ReducedMotion) left.Set((count - losses) / (float)scale);
-            else UiTween.Value(left, full, (count - losses) / (float)scale, 0.7f, delay);
+            UiTween.Value(left, full, (count - losses) / (float)scale, 0.7f, delay + 0.1f);
 
             _text.Clear().AppendInt(count - losses);
             if (losses > 0) _text.Append("  -").AppendInt(losses);

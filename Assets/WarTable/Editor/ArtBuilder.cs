@@ -1,15 +1,18 @@
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.U2D;
 using UnityEditor.U2D;
 using WarTable.Core;
+using Object = UnityEngine.Object;
 
 namespace WarTable.EditorTools
 {
     internal sealed class ArtBuilder
     {
         private const int IconSize = 128;
+        private static readonly string[] Carved = { "tower", "fort", "figure", "wax" };
 
         private readonly string _folder;
 
@@ -28,11 +31,41 @@ namespace WarTable.EditorTools
         {
             // otherwise the atlas is repacked after every sprite; BuildAtlas enables it again
             EditorSettings.spritePackerMode = SpritePackerMode.Disabled;
-            foreach (var name in IconPainter.Names) WriteSprite(name, IconSize, IconPainter.Draw(name, IconSize), 0, 100);
+            foreach (var name in IconPainter.Names)
+                WriteSprite(name, IconSize, IconPainter.Draw(name, IconSize), 0, 100, Array.IndexOf(Carved, name) >= 0 ? CarvedLight : null);
             WriteSprite("panel", 128, IconPainter.DrawPanel(128, 36, 0), 44, 200);
             WriteSprite("panelline", 128, IconPainter.DrawPanel(128, 36, 4), 44, 200);
+            WriteSprite("window", 128, IconPainter.DrawPanel(128, 36, 0), 44, 200, (x, y) => Mathf.Lerp(0.8f, 1, y));
+            WriteSprite("button", 128, IconPainter.DrawPanel(128, 36, 0), 44, 200, ButtonShade);
+            WriteSprite("shadow", 128, IconPainter.DrawShadow(128, 60, 40), 56, 100);
+            WriteSprite("frame", 32, IconPainter.DrawPanel(32, 8, 4), 12, 200);
+            WriteSprite("coin", 128, IconPainter.Draw("disc", 128), 0, 100, ButtonShade);
+            WriteSprite("glow", 64, IconPainter.DrawGlow(64), 0, 100);
             WriteSprite("bar", 32, IconPainter.DrawPanel(32, 10, 0), 12, 200);
             BuildAtlas();
+        }
+
+        /// <summary>A light line on top, a dark edge at the bottom.</summary>
+        private static float ButtonShade(float x, float height)
+        {
+            if (height > 0.96f) return 1;
+            return height < 0.07f ? 0.62f : Mathf.Lerp(0.85f, 0.95f, height);
+        }
+
+        /// <summary>Turned wood, lit from the left.</summary>
+        private static float CarvedLight(float x, float y) => Mathf.Lerp(1, 0.62f, Mathf.Abs(x - 0.36f) * 2) * Mathf.Lerp(0.86f, 1, y);
+
+        public Material BuildRouteMaterial() => BuildMaterial("Route");
+        public Material BuildTableMaterial() => BuildMaterial("Table");
+
+        private Material BuildMaterial(string name)
+        {
+            var path = $"{_folder}/{name}.mat";
+            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material != null) return material;
+            material = new Material(Shader.Find("WarTable/" + name));
+            AssetDatabase.CreateAsset(material, path);
+            return material;
         }
 
         public Texture2D BuildTerrain()
@@ -47,7 +80,7 @@ namespace WarTable.EditorTools
             importer.textureType = TextureImporterType.Default;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.filterMode = FilterMode.Bilinear;
-            importer.mipmapEnabled = false;
+            importer.mipmapEnabled = true; // for the mini-map
             importer.maxTextureSize = size;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.SaveAndReimport();
@@ -78,11 +111,16 @@ namespace WarTable.EditorTools
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private void WriteSprite(string name, int size, float[] coverage, int border, int pixelsPerUnit)
+        /// <param name="shade">Brightness by position, 0 is the left and the bottom.</param>
+        private void WriteSprite(string name, int size, float[] coverage, int border, int pixelsPerUnit, Func<float, float, float> shade = null)
         {
             var path = $"{SpriteFolder}/{name}.png";
             var pixels = new Color32[coverage.Length];
-            for (var i = 0; i < pixels.Length; i++) pixels[i] = new Color32(255, 255, 255, (byte)(coverage[i] * 255));
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var light = (byte)(255 * (shade?.Invoke((i % size + 0.5f) / size, (i / size + 0.5f) / size) ?? 1));
+                pixels[i] = new Color32(light, light, light, (byte)(coverage[i] * 255));
+            }
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             texture.SetPixels32(pixels);
             Save(texture, path);

@@ -140,7 +140,7 @@ namespace WarTable.Tests
         [Test]
         public void Members_OpenTheChatAndReply()
         {
-            Start(GoodNetwork(), seed: 1, AllianceRoster.Generate(6320));
+            Start(GoodNetwork(), seed: 1, new WorldActivity());
             var opening = _client.Chat.Count;
             Assert.That(opening, Is.GreaterThan(0), "the history comes with the first snapshot");
 
@@ -155,7 +155,7 @@ namespace WarTable.Tests
         [Test]
         public void RepliesMissedOffline_ArriveAfterReconnecting()
         {
-            Start(GoodNetwork(), seed: 1, AllianceRoster.Generate(6320));
+            Start(GoodNetwork(), seed: 1, new WorldActivity());
             _client.SendChat("Anyone here?");
             Advance(0.5);
             var before = _client.Chat.Count;

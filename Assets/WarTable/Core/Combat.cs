@@ -58,6 +58,17 @@ namespace WarTable.Core
             return lossShare < 0.25 ? Forecast.Overwhelming : Forecast.Favourable;
         }
 
+        /// <summary>The chances of the defender.</summary>
+        public static Forecast PredictDefence(Army attacker, Army defender)
+        {
+            switch (Predict(attacker, defender))
+            {
+                case Forecast.Hopeless: return Predict(defender, attacker) == Forecast.Overwhelming ? Forecast.Overwhelming : Forecast.Favourable;
+                case Forecast.Risky: return Forecast.Risky;
+                default: return Forecast.Hopeless;
+            }
+        }
+
         private static BattleOutcome Simulate(Army attacker, Army defender, double attackerLuck, double defenderLuck)
         {
             Span<double> a = stackalloc double[Troops.TypeCount];

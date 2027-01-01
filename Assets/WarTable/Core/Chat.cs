@@ -73,7 +73,7 @@ namespace WarTable.Core
 
         private const double FirstReplyDelay = 2.5;
         private const double SecondReplyDelay = 5.5;
-        private const int Speakers = 40;
+        private const double ThanksDelay = 1.5;
 
         private static readonly string[] Opening =
         {
@@ -91,13 +91,19 @@ namespace WarTable.Core
             "Got it", "Sounds good", "On my way", "Nice one", "Same here", "Let me finish this march first"
         };
 
-        private readonly AllianceRoster _roster;
+        private static readonly string[] Alarms =
+        {
+            "They are coming for my base. I need troops, fast!", "My scouts see an army on its way to me. Can anyone help?"
+        };
+        private static readonly string[] Thanks = { "You saved my base. I owe you one", "We held them off, thanks to you!" };
+
+        private readonly int[] _speakers;
         private readonly List<Reply> _replies = new List<Reply>();
         private int _turn;
 
-        public ChatScript(AllianceRoster roster)
+        public ChatScript(MapNode[] allies)
         {
-            _roster = roster;
+            _speakers = Array.ConvertAll(allies, node => node.Resident.PlayerId);
         }
 
         public void Open(Action<int, string> post)
@@ -110,6 +116,16 @@ namespace WarTable.Core
             var lines = IsGreeting(text) ? Greetings : text.IndexOf('?') >= 0 ? Answers : Remarks;
             _replies.Add(new Reply(now + FirstReplyDelay, NextSpeaker(), lines[_turn % lines.Length]));
             if (_turn % 2 == 0) _replies.Add(new Reply(now + SecondReplyDelay, NextSpeaker(), Remarks[_turn % Remarks.Length]));
+        }
+
+        public void OnAttack(int memberId, double now) => _replies.Add(new Reply(now, memberId, Alarms[_turn++ % Alarms.Length]));
+
+        public void OnAttackEnded(int memberId, DefenceResult result, double now)
+        {
+            var text = result.HasHelped
+                ? result.IsHeld ? Thanks[_turn++ % Thanks.Length] : "They broke through. Thank you for trying"
+                : result.IsHeld ? "I held them off alone. Barely" : "They took my supplies. Nobody came in time";
+            _replies.Add(new Reply(now + ThanksDelay, memberId, text));
         }
 
         public void Tick(double now, Action<int, string> post)
@@ -130,9 +146,7 @@ namespace WarTable.Core
         private int NextSpeaker()
         {
             _turn++;
-            var index = _turn * 7 % Math.Min(Speakers, _roster.Count);
-            if (_roster[index].Id == AllianceRoster.PlayerId) index = (index + 1) % _roster.Count;
-            return _roster[index].Id;
+            return _speakers[_turn * 7 % _speakers.Length];
         }
 
         private static bool IsGreeting(string text) =>

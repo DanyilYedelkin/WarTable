@@ -22,7 +22,7 @@ namespace WarTable.Tests
 
         private void StartWithAllies(NetworkConditions network, int seed, double memberRallyInterval = 0)
         {
-            Start(network, seed, AllianceRoster.Generate(6320), memberRallyInterval);
+            Start(network, seed, new WorldActivity { RallyInterval = memberRallyInterval });
             _errors.Clear();
             _client.OrderFailed += _errors.Add;
         }
@@ -238,7 +238,7 @@ namespace WarTable.Tests
         private int NearestEnemy()
         {
             var home = _world.Nodes[_world.HomeId].Position;
-            return _world.Nodes.Where(node => node.Owner == NodeOwner.Enemy)
+            return _world.Nodes.Where(node => node.Owner == NodeOwner.Enemy && !node.IsRivalBase)
                 .OrderBy(node => Float2.Distance(node.Position, home)).First().Id;
         }
     }

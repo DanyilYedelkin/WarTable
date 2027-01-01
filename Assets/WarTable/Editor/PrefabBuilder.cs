@@ -14,19 +14,30 @@ namespace WarTable.EditorTools
         private const float ButtonSize = 120;
         private const float WideScreenWidth = 1120;
         private const float RankRowHeight = 96;
+        private const float Gap = 12;
+        private const float CommanderWidth = 300;
+        private const float TopHeight = 116;
+        private const float BarHeight = 132;
+        private const float BarWidth = 760; // in landscape
+        private const float MiniMapSize = 220;
+        private const float ChatTop = Edge + BarHeight + Gap + 96;
         private const float ModalStrip = 96; // free space above modal screens in landscape, for toasts
 
         private readonly UiKit _kit;
         private readonly string _folder;
         private readonly Texture2D _terrain;
         private readonly Texture2D _grid;
+        private readonly Material _table;
+        private readonly Material _route;
 
-        public PrefabBuilder(UiKit kit, string folder, Texture2D terrain, Texture2D grid)
+        public PrefabBuilder(UiKit kit, string folder, Texture2D terrain, Texture2D grid, Material table, Material route)
         {
             _kit = kit;
             _folder = folder;
             _terrain = terrain;
             _grid = grid;
+            _table = table;
+            _route = route;
             Directory.CreateDirectory(folder);
             AssetDatabase.Refresh();
         }
@@ -35,59 +46,138 @@ namespace WarTable.EditorTools
 
         public MapView Map()
         {
-            var marker = Marker();
+            var marker = Marker("Marker");
+            var baseMarker = Marker("BaseMarker", isBase: true);
             var token = MarchToken();
+            var battle = BattleEffect();
+            var seal = Seal();
+            var piece = PieceEffect();
 
             var root = ScreenRoot("Map", 0);
             var view = root.gameObject.AddComponent<MapView>();
             view._theme = Theme;
             view._markerPrefab = marker;
+            view._basePrefab = baseMarker;
             view._tokenPrefab = token;
 
             view._terrain = Raw(root, "Terrain", _terrain, Color.white);
             view._terrain.raycastTarget = true;
+            view._terrain.material = _table;
             view._input = view._terrain.gameObject.AddComponent<MapInputSurface>();
             view._grid = Raw(root, "Grid", _grid, new Color(1, 1, 1, 0.55f));
 
             view._content = UiKit.Node(root, "Content").Center(0, 0);
+            view._content.gameObject.AddComponent<Canvas>(); // moving a canvas as a whole doesn't rebuild its batches
             var routes = UiKit.Node(view._content, "Routes").Center(0, 0);
             routes.gameObject.AddComponent<CanvasRenderer>();
             view._routes = routes.gameObject.AddComponent<RouteGraphic>();
             view._routes.raycastTarget = false;
+            view._routes.material = _route;
             view._selection = _kit.Image(view._content, "Selection", "selection", Theme.Accent).rectTransform.Center(148, 148);
             view._markerRoot = UiKit.Node(view._content, "Markers").Center(0, 0);
+            view._table = Table(view);
+            view._effects = UiKit.Node(view._content, "Effects").Center(0, 0).gameObject.AddComponent<MapEffects>();
+            view._effects._theme = Theme;
+            view._effects._battlePrefab = battle;
+            view._effects._sealPrefab = seal;
+            view._effects._piecePrefab = piece;
             view._tokenRoot = UiKit.Node(view._content, "Tokens").Center(0, 0);
+            view._tokenRoot.gameObject.AddComponent<Canvas>(); // so that marching armies don't rebuild the markers
 
             var reticle = _kit.Image(root, "Reticle", "reticle", Theme.Panel);
             reticle.rectTransform.Center(110, 110);
             view._reticle = Group(reticle.gameObject);
             view._reticle.alpha = 0;
+            view._order = OrderOverlay(root);
             return Save(view);
+        }
+
+        private TableLayer Table(MapView map)
+        {
+            var root = UiKit.Node(map._content, "Table").Center(0, 0);
+            var view = root.gameObject.AddComponent<TableLayer>();
+            view._theme = Theme;
+            view._terrain = map._terrain;
+            view._grid = map._grid;
+            view._routes = map._routes;
+            view._markers = Group(map._markerRoot.gameObject);
+            view._group = Group(root.gameObject);
+            view._group.alpha = 0;
+            var pieces = UiKit.Node(root, "Pieces").Center(0, 0);
+            pieces.gameObject.AddComponent<CanvasRenderer>();
+            view._pieces = pieces.gameObject.AddComponent<PieceGraphic>();
+            view._pieces._theme = Theme;
+            view._pieces._shadow = _kit.Sprite("disc");
+            view._pieces.raycastTarget = false;
+            view._banners = new ClanBannerView[Clans.All.Length];
+            for (var i = 0; i < view._banners.Length; i++) view._banners[i] = ClanBanner(root, "Banner" + i);
+            return view;
+        }
+
+        private ClanBannerView ClanBanner(Transform parent, string name)
+        {
+            var root = UiKit.Node(parent, name).Center(0, 0);
+            var view = root.gameObject.AddComponent<ClanBannerView>();
+            _kit.Image(root, "Shadow", "disc", new Color(0.12f, 0.08f, 0.03f, 0.45f)).rectTransform.Center(70, 24).anchoredPosition = new Vector2(8, 0);
+            _kit.Image(root, "Pole", "bar", Theme.Wood).rectTransform.Center(12, 176).anchoredPosition = new Vector2(0, 86);
+            _kit.Image(root, "Beam", "bar", Theme.Wood).rectTransform.Center(112, 12).anchoredPosition = new Vector2(0, 166);
+            view._cloth = _kit.Image(root, "Cloth", "cloth", Theme.Ally);
+            view._cloth.rectTransform.Center(112, 124).anchoredPosition = new Vector2(0, 104);
+            view._emblem = _kit.Image(root, "Emblem", "sun", Theme.TextOnAccent);
+            view._emblem.rectTransform.Center(58, 58).anchoredPosition = new Vector2(0, 116);
+            var plate = _kit.Image(root, "NamePlate", "bar", Theme.Panel);
+            plate.rectTransform.Center(210, 42).anchoredPosition = new Vector2(0, -26);
+            view._name = _kit.Text(plate.transform, "Name", 30, Theme.Text, TextAlignmentOptions.Center, true);
+            view._name.rectTransform.Fill();
+            return view;
+        }
+
+        private OrderOverlay OrderOverlay(Transform parent)
+        {
+            var root = UiKit.Node(parent, "Order").Fill();
+            root.gameObject.AddComponent<Canvas>(); // the arrow changes in every frame
+            var view = root.gameObject.AddComponent<OrderOverlay>();
+            view._theme = Theme;
+            view._group = Group(root.gameObject);
+            var arrow = UiKit.Node(root, "Arrow").Center(0, 0);
+            arrow.gameObject.AddComponent<CanvasRenderer>();
+            view._arrow = arrow.gameObject.AddComponent<OrderArrow>();
+            view._arrow.raycastTarget = false;
+            var hint = _kit.Image(root, "Hint", "panel", Theme.Panel);
+            view._hint = hint.rectTransform.Center(360, 72);
+            view._hintEdge = _kit.Image(hint.transform, "Edge", "panelline", Theme.Player);
+            view._hintEdge.rectTransform.Fill();
+            view._text = _kit.Text(hint.transform, "Text", 34, Theme.Text, TextAlignmentOptions.Center, true);
+            view._text.rectTransform.Fill();
+            return view;
         }
 
         public HudView Hud()
         {
             var slotPrefab = MarchSlot();
             var pillPrefab = ResourcePill();
+            var lootPrefab = LootIcon();
 
             var root = ScreenRoot("Hud", 10);
             var view = root.gameObject.AddComponent<HudView>();
             view._group = Group(root.gameObject);
             var safe = SafeArea(root);
 
+            view._commander = Commander(safe);
             var resources = UiKit.Node(safe, "Resources");
             Place(resources,
-                portrait: Placement(0, 1, 1, 1, 0.5f, 1, 0, -Edge, -Edge * 2, 84),
-                landscape: Placement(0, 1, 0, 1, 0, 1, Edge, -Edge, 980, 84));
+                portrait: Placement(0, 1, 1, 1, 0, 1, Edge + CommanderWidth + Gap, -Edge, -Edge * 2 - CommanderWidth - Gap, TopHeight),
+                landscape: Placement(0, 1, 0, 1, 0, 1, Edge + CommanderWidth + Gap, -Edge, 860, 76));
             view._resources = new ResourcePill[4];
             for (var i = 0; i < 4; i++)
             {
                 view._resources[i] = Nested(pillPrefab, resources, "Resource" + i);
-                view._resources[i].Rect().Column(i, 4, 12);
+                Place(view._resources[i].Rect(), portrait: Cell(i % 2, 2, 1 - i / 2, 2), landscape: Cell(i, 4, 0, 1));
                 view._resources[i]._icon.GetComponent<Image>().sprite = Theme.ResourceIcons[i];
+                view._resources[i]._icon.GetComponent<Image>().color = Theme.ResourceColors[i];
             }
 
-            var slots = UiKit.Node(safe, "Marches").At(0, 1, Edge, -124, 390, 340);
+            var slots = UiKit.Node(safe, "Marches").At(0, 1, Edge, -Edge - TopHeight - Gap, 390, 340);
             view._slots = new MarchSlotView[3];
             for (var i = 0; i < 3; i++)
             {
@@ -97,34 +187,230 @@ namespace WarTable.EditorTools
 
             var chip = _kit.Image(safe, "Status", "panel", Theme.Panel);
             Place(chip.rectTransform,
-                portrait: Placement(1, 1, 1, 1, 1, 1, -Edge, -124, 380, 76),
-                landscape: Placement(1, 1, 1, 1, 1, 1, -Edge, -Edge, 380, 84));
+                portrait: Placement(1, 1, 1, 1, 1, 1, -Edge, -Edge - TopHeight - Gap, 380, 76),
+                landscape: Placement(1, 1, 1, 1, 1, 1, -Edge, -Edge, 380, 76));
             view._statusChip = Group(chip.gameObject);
             view._statusChip.alpha = 0;
             _kit.Image(chip.transform, "Icon", "network", Theme.Warning).rectTransform.Left(20, 44, 44);
             view._statusText = _kit.Text(chip.transform, "Text", 32, Theme.Text, TextAlignmentOptions.Left, true);
             view._statusText.rectTransform.Fill(80, 0, 16, 0);
 
-            view._homeButton = _kit.IconButton(safe, "Home", "home");
-            view._homeButton.Rect().At(1, 0, -Edge, Edge, ButtonSize, ButtonSize);
+            view._alert = Alert(safe);
+
+            view._homeArrow = HomeArrow(safe);
+            view._miniMap = MiniMap(safe);
             view._zoomOutButton = _kit.IconButton(safe, "ZoomOut", "minus");
-            view._zoomOutButton.Rect().At(1, 0, -Edge, Edge + 136, ButtonSize, ButtonSize);
             view._zoomInButton = _kit.IconButton(safe, "ZoomIn", "plus");
-            view._zoomInButton.Rect().At(1, 0, -Edge, Edge + 272, ButtonSize, ButtonSize);
+            PlaceAboveMiniMap(view._zoomOutButton, 0);
+            PlaceAboveMiniMap(view._zoomInButton, 1);
+            view._chatPreview = ChatPreview(safe);
 
-            view._reportsButton = _kit.IconButton(safe, "Reports", "report");
-            view._reportsButton.Rect().At(0, 0, Edge, Edge, ButtonSize, ButtonSize);
+            var bar = _kit.Image(safe, "Bar", "panel", Theme.Panel);
+            bar.raycastTarget = false;
+            Place(bar.rectTransform,
+                portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, BarHeight),
+                landscape: Placement(0, 0, 0, 0, 0, 0, Edge, Edge, BarWidth, BarHeight));
+            view._homeButton = BarButton(bar.transform, 0, "Home", "home", "hud.base");
+            view._reportsButton = BarButton(bar.transform, 1, "Reports", "report", "hud.reports");
             view._reportsBadge = Badge(view._reportsButton.transform);
-
-            view._netLabButton = _kit.IconButton(safe, "NetLabButton", "network");
-            view._netLabButton.Rect().At(0, 0, Edge + 136, Edge, ButtonSize, ButtonSize);
-            view._netLab = NetLab(safe);
-
-            view._allianceButton = _kit.IconButton(safe, "Alliance", "alliance", 72);
-            view._allianceButton.Rect().At(0, 0, Edge + 272, Edge, ButtonSize, ButtonSize);
+            view._allianceButton = BarButton(bar.transform, 2, "Alliance", "alliance", "hud.clan");
             view._allianceBadge = Badge(view._allianceButton.transform);
+            view._netLabButton = BarButton(bar.transform, 3, "NetLabButton", "network", "hud.network");
+            view._netLab = NetLab(safe);
             view._toast = Toast(safe);
             view._performance = Performance(safe);
+
+            var loot = UiKit.Node(root, "Loot").Fill();
+            loot.gameObject.AddComponent<Canvas>(); // so that the flying icons don't rebuild the rest
+            view._loot = loot.gameObject.AddComponent<LootFlightView>();
+            view._loot._iconPrefab = lootPrefab;
+            return Save(view);
+        }
+
+        private CommanderView Commander(Transform parent)
+        {
+            var button = _kit.Button(parent, "Commander", Theme.Panel);
+            button.Rect().At(0, 1, Edge, -Edge, CommanderWidth, TopHeight);
+            var view = button.gameObject.AddComponent<CommanderView>();
+            view._button = button;
+            _kit.Image(button.transform, "Plate", "octagon", Theme.Track).rectTransform.Left(10, 96, 96);
+            _kit.Image(button.transform, "Rim", "octagonline", Theme.Player).rectTransform.Left(10, 96, 96);
+            _kit.Image(button.transform, "Crown", "crown", Theme.Accent).rectTransform.Left(33, 50, 50).anchoredPosition = new Vector2(33, 8);
+            var level = _kit.Image(button.transform, "LevelPlate", "bar", Theme.Player);
+            level.rectTransform.At(0, 0, 32, 4, 52, 32);
+            view._level = _kit.Text(level.transform, "Level", 26, Theme.TextOnAccent, TextAlignmentOptions.Center, true);
+            view._level.rectTransform.Fill();
+            _kit.Label(button.transform, "hud.power", 26, Theme.TextMuted, TextAlignmentOptions.Left).rectTransform.Top(118, 10, 18, 34);
+            view._power = _kit.Text(button.transform, "Power", 38, Theme.Text, TextAlignmentOptions.Left, true);
+            view._power.rectTransform.Top(118, 10, 52, 46);
+            return view;
+        }
+
+        private Button BarButton(Transform bar, int column, string name, string icon, string key)
+        {
+            var button = _kit.Button(bar, name, Theme.Button);
+            button.Rect().Column(column, 4, 8);
+            button.Rect().offsetMin += new Vector2(column == 0 ? 8 : 0, 8);
+            button.Rect().offsetMax -= new Vector2(column == 3 ? 8 : 0, 8);
+            _kit.Image(button.transform, "Icon", icon, Theme.Text).rectTransform.Center(56, 56).anchoredPosition = new Vector2(0, 16);
+            _kit.Label(button.transform, key, 26, Theme.Text, TextAlignmentOptions.Center, true).rectTransform.Bottom(4, 4, 8, 34);
+            return button;
+        }
+
+        private ChatPreviewView ChatPreview(Transform parent)
+        {
+            var button = _kit.Button(parent, "ChatPreview", Theme.Panel);
+            Place(button.Rect(),
+                portrait: Placement(0, 0, 1, 0, 0, 0, Edge, ChatTop - 96, -Edge * 2 - MiniMapSize - Gap, 96),
+                landscape: Placement(0, 0, 0, 0, 0, 0, Edge, ChatTop - 96, BarWidth, 96));
+            var view = button.gameObject.AddComponent<ChatPreviewView>();
+            view._button = button;
+            _kit.Image(button.transform, "Icon", "chat", Theme.TextMuted).rectTransform.Left(20, 52, 52);
+            var content = UiKit.Node(button.transform, "Content").Fill(90, 0, 16, 0);
+            view._group = Group(content.gameObject);
+            view._author = _kit.Text(content, "Author", 26, Theme.Accent, TextAlignmentOptions.Left, true);
+            view._author.rectTransform.Top(0, 0, 10, 34);
+            view._message = _kit.Text(content, "Message", 30, Theme.Text, TextAlignmentOptions.Left);
+            view._message.rectTransform.Top(0, 0, 46, 40);
+            view._message.richText = false; // no tags from player input
+            return view;
+        }
+
+        private MiniMapView MiniMap(Transform parent)
+        {
+            var root = _kit.Image(parent, "MiniMap", "panel", Theme.Panel);
+            Place(root.rectTransform,
+                portrait: Placement(1, 0, 1, 0, 1, 0, -Edge, Edge + BarHeight + Gap, MiniMapSize, MiniMapSize),
+                landscape: Placement(1, 0, 1, 0, 1, 0, -Edge, Edge, MiniMapSize, MiniMapSize));
+            root.gameObject.AddComponent<Canvas>(); // the frame changes while the map moves
+            root.gameObject.AddComponent<GraphicRaycaster>();
+            var view = root.gameObject.AddComponent<MiniMapView>();
+            UiKit.Blocker(root.transform);
+            view._map = Raw(root.transform, "Map", _terrain, Color.white);
+            view._map.rectTransform.Center(MiniMapSize - 16, MiniMapSize - 16);
+            view._map.material = _table;
+            view._frame = _kit.Image(view._map.transform, "Frame", "frame", Theme.Text).rectTransform.At(0, 0, 0, 0, 60, 60);
+            view._home = MiniMapDot(view._map.transform, "Home", Theme.Player);
+            view._attack = MiniMapDot(view._map.transform, "Attack", Theme.Enemy);
+            view._frame.pivot = Vector2.one / 2;
+            return view;
+        }
+
+        private RectTransform MiniMapDot(Transform parent, string name, Color color)
+        {
+            var dot = UiKit.Node(parent, name).At(0, 0, 0, 0, 22, 22);
+            dot.pivot = Vector2.one / 2;
+            _kit.Image(dot, "Edge", "disc", Theme.Track).rectTransform.Fill();
+            _kit.Image(dot, "Fill", "disc", color).rectTransform.Fill(4, 4, 4, 4);
+            return dot;
+        }
+
+        private static void PlaceAboveMiniMap(Button button, int column)
+        {
+            const float width = (MiniMapSize - Gap) / 2;
+            var x = -Edge - MiniMapSize + width + column * (width + Gap);
+            Place(button.Rect(),
+                portrait: Placement(1, 0, 1, 0, 1, 0, x, Edge + BarHeight + MiniMapSize + Gap * 2, width, width),
+                landscape: Placement(1, 0, 1, 0, 1, 0, x, Edge + MiniMapSize + Gap, width, width));
+        }
+
+        private HomeArrowView HomeArrow(Transform parent)
+        {
+            // the part of the screen that nothing else uses
+            var area = UiKit.Node(parent, "HomeArrowArea");
+            Place(area,
+                portrait: Placement(0, 0, 1, 1, 0.5f, 0.5f, 0, 25, -150, -1180),
+                landscape: Placement(0, 0, 1, 1, 0.5f, 0.5f, 90, -10, -850, -320));
+            var button = _kit.Button(area, "HomeArrow", Theme.Panel);
+            button.Rect().Center(104, 104);
+            button.GetComponent<Image>().sprite = _kit.Sprite("disc");
+            button.GetComponent<Image>().type = Image.Type.Simple;
+            var view = button.gameObject.AddComponent<HomeArrowView>();
+            view._button = button;
+            view._arrow = UiKit.Node(button.transform, "Arrow").Center(0, 0);
+            _kit.Image(view._arrow, "Head", "pointer", Theme.Player).rectTransform.Center(40, 40).anchoredPosition = new Vector2(64, 0);
+            _kit.Image(button.transform, "Icon", "home", Theme.Player).rectTransform.Center(46, 46).anchoredPosition = new Vector2(0, 14);
+            view._distance = _kit.Text(button.transform, "Distance", 26, Theme.Text, TextAlignmentOptions.Center, true);
+            view._distance.rectTransform.Center(90, 32).anchoredPosition = new Vector2(0, -26);
+            button.gameObject.SetActive(false);
+            return view;
+        }
+
+        private static OrientationLayout.Placement Cell(int column, int columns, int row, int rows)
+        {
+            var min = new Vector2(column / (float)columns, row / (float)rows);
+            var size = new Vector2(1f / columns, 1f / rows);
+            return new OrientationLayout.Placement(min, min + size, Vector2.one / 2, Vector2.zero,
+                new Vector2(columns > 1 ? -Gap / 2 : 0, rows > 1 ? -Gap / 2 : 0));
+        }
+
+        public PlaceMenu PlaceMenu()
+        {
+            var root = ScreenRoot("PlaceMenu", 9); // under the HUD
+            Group(root.gameObject);
+            var view = root.gameObject.AddComponent<PlaceMenu>();
+            view._theme = Theme;
+            view._body = UiKit.Node(root, "Body").Center(0, 0);
+            view._center = UiKit.Node(view._body, "Center").Center(0, 0);
+
+            var plate = _kit.Image(view._center, "TitlePlate", "panel", Theme.Panel);
+            plate.rectTransform.Center(540, 104).anchoredPosition = new Vector2(0, -128);
+            view._title = _kit.Text(plate.transform, "Title", 32, Theme.Text, TextAlignmentOptions.Center, true);
+            view._title.rectTransform.Top(12, 12, 8, 44);
+            view._detail = _kit.Text(plate.transform, "Detail", 30, Theme.TextMuted, TextAlignmentOptions.Center, true);
+            view._detail.rectTransform.Top(12, 12, 52, 42);
+
+            view._main = MenuItem(view._center, "Main", Theme.Accent, Theme.TextOnAccent);
+            view._second = MenuItem(view._center, "Second", Theme.Button, Theme.Text);
+            view._info = MenuItem(view._center, "Info", Theme.Button, Theme.Text);
+            view._attackIcon = _kit.Sprite("infantry");
+            view._raidIcon = _kit.Sprite("sack");
+            view._guardIcon = _kit.Sprite("shield");
+            view._rallyIcon = _kit.Sprite("alliance");
+            view._recallIcon = _kit.Sprite("recall");
+            view._infoIcon = _kit.Sprite("info");
+            view._firstSelected = view._main._button;
+            return Save(view);
+        }
+
+        private PlaceMenuItem MenuItem(Transform parent, string name, Color color, Color iconColor)
+        {
+            var button = _kit.Button(parent, name, color);
+            button.Rect().Center(124, 124);
+            button.GetComponent<Image>().sprite = _kit.Sprite("coin");
+            button.GetComponent<Image>().type = Image.Type.Simple;
+            var view = button.gameObject.AddComponent<PlaceMenuItem>();
+            view._button = button;
+            view._icon = _kit.Image(button.transform, "Icon", "infantry", iconColor);
+            view._icon.rectTransform.Center(62, 62);
+            var plate = _kit.Image(button.transform, "LabelPlate", "bar", Theme.Panel);
+            plate.rectTransform.At(0.5f, 0, 0, -30, 168, 40);
+            view._label = _kit.Text(plate.transform, "Label", 27, Theme.Text, TextAlignmentOptions.Center, true);
+            view._label.rectTransform.Fill(4, 0, 4, 0);
+            return view;
+        }
+
+        public OrderCard Order()
+        {
+            var view = Screen<OrderCard>("OrderCard", 19, modal: false,
+                portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, 380),
+                landscape: Placement(0.5f, 0, 0.5f, 0, 0.5f, 0, 0, Edge, 960, 380));
+            var body = view._body;
+            view._title = _kit.Text(body, "Title", 40, Theme.Text, TextAlignmentOptions.Left, true);
+            view._title.rectTransform.Top(32, 140, 22, 54);
+            view._verdict = _kit.Text(body, "Verdict", 34, Theme.Player, TextAlignmentOptions.Left, true);
+            view._verdict.rectTransform.Top(230, 140, 80, 46);
+            _kit.Image(body, "ClockIcon", "clock", Theme.TextMuted).rectTransform.At(0, 1, 32, -80, 44, 44);
+            view._time = _kit.Text(body, "Time", 34, Theme.Text, TextAlignmentOptions.Left, true);
+            view._time.rectTransform.At(0, 1, 88, -80, 130, 46);
+            view._troops = _kit.StatRow(body, "Troops", 138, 28, 4);
+
+            var actions = UiKit.Node(body, "Actions").Bottom(28, 28, 24, ButtonSize - 8);
+            view._changeButton = _kit.TextButton(actions, "Change", "order.change");
+            view._changeButton.Rect().Column(0, 2, 12);
+            view._sendButton = _kit.TextButton(actions, "Send", "dispatch.send", primary: true);
+            view._sendButton.Rect().Column(1, 2, 12);
+            view._firstSelected = view._sendButton;
             return Save(view);
         }
 
@@ -132,32 +418,34 @@ namespace WarTable.EditorTools
         {
             var view = Screen<TargetSheet>("TargetSheet", 20, modal: false,
                 portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, 612),
-                landscape: Placement(1, 0, 1, 0, 1, 0, -Edge * 2 - ButtonSize, Edge, 900, 612));
+                landscape: Placement(1, 0, 1, 0, 1, 0, -Edge, Edge, 900, 612));
             var body = view._body;
 
-            _kit.Image(body, "Plate", "hex", Theme.Track).rectTransform.At(0, 1, 28, -24, 124, 124);
+            view._plate = _kit.Image(body, "Plate", "hex", Theme.Track);
+            view._plate.rectTransform.At(0, 1, 28, -24, 124, 124);
             view._rim = _kit.Image(body, "Rim", "hexline", Theme.Neutral);
             view._rim.rectTransform.At(0, 1, 28, -24, 124, 124);
             view._icon = _kit.Image(view._rim.transform, "Icon", "camp", Theme.Neutral);
             view._icon.rectTransform.Center(64, 64);
             view._title = _kit.Text(body, "Title", 44, Theme.Text, TextAlignmentOptions.Left, true);
             view._title.rectTransform.Top(172, 140, 30, 58);
-            view._owner = _kit.Text(body, "Owner", 32, Theme.Neutral, TextAlignmentOptions.Left);
-            view._owner.rectTransform.Top(172, 140, 90, 44);
+            view._status = _kit.Text(body, "Status", 32, Theme.Neutral, TextAlignmentOptions.Left);
+            view._status.rectTransform.Top(172, 140, 90, 44);
 
             Caption(body, "target.garrison", 164);
             view._garrison = _kit.StatRow(body, "Garrison", 206, 28, 4);
-            Caption(body, "target.loot", 304);
-            view._loot = _kit.StatRow(body, "Loot", 346, 28, 4);
+            view._secondCaption = _kit.Text(body, "SecondCaption", 30, Theme.TextMuted, TextAlignmentOptions.Left);
+            view._secondCaption.rectTransform.Top(32, 32, 304, 40);
+            view._secondRow = _kit.StatRow(body, "SecondRow", 346, 28, 4);
 
             var actions = UiKit.Node(body, "Actions").Bottom(28, 28, 28, ButtonSize);
-            view._attackButton = _kit.Button(actions, "Attack", Theme.Accent);
-            view._attackButton.Rect().Column(0, 2, 12);
-            view._attackLabel = ButtonText(view._attackButton, 42, Theme.TextOnAccent);
-            view._rallyButton = _kit.Button(actions, "Rally", Theme.PanelRaised);
-            view._rallyButton.Rect().Column(1, 2, 12);
-            view._rallyLabel = ButtonText(view._rallyButton, 38, Theme.Text);
-            view._firstSelected = view._attackButton;
+            view._mainButton = _kit.Button(actions, "Main", Theme.Accent);
+            view._mainButton.Rect().Column(0, 2, 12);
+            view._mainLabel = ButtonText(view._mainButton, 42, Theme.TextOnAccent);
+            view._secondButton = _kit.Button(actions, "Second", Theme.Button);
+            view._secondButton.Rect().Column(1, 2, 12);
+            view._secondLabel = ButtonText(view._secondButton, 38, Theme.Text);
+            view._firstSelected = view._mainButton;
             return Save(view);
         }
 
@@ -199,9 +487,11 @@ namespace WarTable.EditorTools
             _kit.Image(travel, "ClockIcon", "clock", Theme.TextMuted).rectTransform.At(0, 0, 32, 64, 48, 48);
             view._travelTime = _kit.Text(travel, "TravelTime", 38, Theme.Text, TextAlignmentOptions.Left, true);
             view._travelTime.rectTransform.At(0, 0, 94, 60, 130, 56);
-            _kit.Image(travel, "SackIcon", "sack", Theme.TextMuted).rectTransform.At(0, 0, 240, 64, 48, 48);
-            view._carry = _kit.Text(travel, "Carry", 38, Theme.Text, TextAlignmentOptions.Left, true);
-            view._carry.rectTransform.At(0, 0, 302, 60, 150, 56);
+            var loot = UiKit.Node(travel, "LootInfo").Fill();
+            view._lootInfo = loot.gameObject;
+            _kit.Image(loot, "SackIcon", "sack", Theme.TextMuted).rectTransform.At(0, 0, 216, 64, 48, 48);
+            view._loot = _kit.Text(loot, "Loot", 32, Theme.Text, TextAlignmentOptions.Left, true);
+            view._loot.rectTransform.At(0, 0, 272, 60, 262, 56);
 
             var gather = UiKit.Node(body, "GatherPicker").At(0, 0, 28, 28, 500, ButtonSize);
             view._gatherPicker = gather.gameObject;
@@ -211,7 +501,7 @@ namespace WarTable.EditorTools
             view._gatherMarks = new GameObject[view._gatherButtons.Length];
             for (var i = 0; i < view._gatherButtons.Length; i++)
             {
-                var button = _kit.Button(gather, "Time" + i, Theme.PanelRaised);
+                var button = _kit.Button(gather, "Time" + i, Theme.Button);
                 button.Rect().Left(68 + i * 144, 134, ButtonSize);
                 view._gatherButtons[i] = button;
                 view._gatherLabels[i] = ButtonText(button, 34, Theme.Text);
@@ -230,7 +520,15 @@ namespace WarTable.EditorTools
         {
             var rowPrefab = LossRow();
             var view = ModalScreen<ReportScreen>("ReportScreen", 22, height: 940);
-            var body = view._body;
+            var body = UiKit.Node(view._body, "Content").Fill();
+            view._content = body.gameObject;
+
+            var empty = UiKit.Node(view._body, "Empty").Fill();
+            view._empty = empty.gameObject;
+            empty.gameObject.SetActive(false);
+            _kit.Image(empty, "Icon", "infantry", Theme.Outline).rectTransform.At(0.5f, 0.5f, 0, 90, 180, 180);
+            _kit.Label(empty, "report.empty", 44, Theme.Text, TextAlignmentOptions.Center, true).rectTransform.StretchMiddle(40, 40, 60).anchoredPosition = new Vector2(0, -60);
+            _kit.Label(empty, "report.hint", 32, Theme.TextMuted, TextAlignmentOptions.Center).rectTransform.StretchMiddle(40, 40, 50).anchoredPosition = new Vector2(0, -120);
 
             view._banner = _kit.Image(body, "Banner", "panel", Theme.Player);
             view._banner.rectTransform.Top(20, 140, 20, 116);
@@ -241,7 +539,8 @@ namespace WarTable.EditorTools
 
             view._oursCaption = _kit.Text(body, "Ours", 30, Theme.TextMuted, TextAlignmentOptions.Left);
             view._oursCaption.rectTransform.At(0, 1, 32, -156, 400, 42);
-            _kit.Label(body, "report.theirs", 30, Theme.TextMuted, TextAlignmentOptions.Right).rectTransform.At(1, 1, -32, -156, 400, 42);
+            view._theirsCaption = _kit.Text(body, "Theirs", 30, Theme.TextMuted, TextAlignmentOptions.Right);
+            view._theirsCaption.rectTransform.At(1, 1, -32, -156, 400, 42);
             view._rows = new LossRow[4];
             for (var i = 0; i < 4; i++)
             {
@@ -279,10 +578,13 @@ namespace WarTable.EditorTools
             var tabs = UiKit.Node(body, "Tabs").Top(28, 144, 20, 104);
             view._rankingTab = _kit.TextButton(tabs, "RankingTab", "alliance.ranking");
             view._rankingTab.Rect().Column(0, 2, 12);
-            view._rankingMark = SelectionMark(view._rankingTab);
             view._chatTab = _kit.TextButton(tabs, "ChatTab", "alliance.chat");
             view._chatTab.Rect().Column(1, 2, 12);
-            view._chatMark = SelectionMark(view._chatTab);
+            var mark = _kit.Image(tabs, "Mark", "bar", Theme.Accent);
+            mark.rectTransform.Bottom(30, 30, 10, 8);
+            view._tabMark = mark.gameObject.AddComponent<TabMark>();
+            view._tabMark._tabCount = 2;
+            view._tabMark.SetTweenValue(0);
 
             var ranking = UiKit.Node(body, "Ranking").Fill(28, 28, 28, 144);
             view._rankingPanel = ranking.gameObject;
@@ -301,10 +603,10 @@ namespace WarTable.EditorTools
             view._chatBottom = footer;
             view._optionalButtonHeight = optional + 12;
             view._chat.Rect().Fill(0, view._chatBottom, 0, 0);
-            view._retryButton = _kit.Button(chat, "Retry", Theme.PanelRaised);
+            view._retryButton = _kit.Button(chat, "Retry", Theme.Button);
             view._retryButton.Rect().Bottom(0, 0, footer, optional);
             view._retryLabel = ButtonText(view._retryButton, 34, Theme.Enemy);
-            view._rallyButton = _kit.Button(chat, "Rally", Theme.PanelRaised);
+            view._rallyButton = _kit.Button(chat, "Rally", Theme.Button);
             view._rallyButton.Rect().Bottom(0, 0, footer, optional);
             view._rallyLabel = ButtonText(view._rallyButton, 34, Theme.Ally);
             view._input = _kit.InputField(chat, "Input", "chat.placeholder", ChatRules.MaxLength);
@@ -333,23 +635,124 @@ namespace WarTable.EditorTools
             return Save(view);
         }
 
-        private MarkerView Marker()
+        private MarkerView Marker(string name, bool isBase = false)
         {
-            var root = UiKit.Node(null, "Marker").Center(100, 100);
+            var root = UiKit.Node(null, name).Center(100, 100);
             var view = root.gameObject.AddComponent<MarkerView>();
             view._theme = Theme;
             view._group = Group(root.gameObject);
-            view._stack = _kit.Image(root, "Stack", "hex", new Color(Theme.Panel.r, Theme.Panel.g, Theme.Panel.b, 0.55f));
-            view._stack.rectTransform.At(0.5f, 0.5f, 10, 9, 96, 96);
-            _kit.Image(root, "Plate", "hex", Theme.Panel).rectTransform.Center(100, 100);
+            view._clusterPlate = _kit.Sprite("disc");
+            view._clusterRim = _kit.Sprite("ring");
+            view._plate = _kit.Image(root, "Plate", "hex", Theme.Panel);
+            view._plate.rectTransform.Center(100, 100);
             view._rim = _kit.Image(root, "Rim", "hexline", Theme.Neutral);
             view._rim.rectTransform.Center(94, 94);
             view._icon = _kit.Image(root, "Icon", "camp", Theme.Neutral);
             view._icon.rectTransform.At(0.5f, 0.5f, 0, 8, 46, 46);
             var plate = _kit.Image(root, "LevelPlate", "bar", Theme.Panel);
             plate.rectTransform.At(0.5f, 0, 0, -8, 56, 34);
-            view._label = _kit.Text(plate.transform, "Level", 28, Theme.Text, TextAlignmentOptions.Center, true);
+            view._labelPlate = plate;
+            view._label = _kit.Text(plate.transform, "Level", 30, Theme.Text, TextAlignmentOptions.Center, true);
             view._label.rectTransform.Fill();
+            if (isBase) view._baseTag = BaseTag(root);
+            return Save(view);
+        }
+
+        private BaseTagView BaseTag(Transform parent)
+        {
+            var root = UiKit.Node(parent, "BaseTag").Center(0, 0);
+            var view = root.gameObject.AddComponent<BaseTagView>();
+            view._theme = Theme;
+            var plate = _kit.Image(root, "NamePlate", "bar", Theme.Panel);
+            view._plate = plate.rectTransform.At(0.5f, 1, 0, -60, 200, 36);
+            view._emblem = _kit.Image(plate.transform, "Emblem", "sun", Theme.Ally);
+            view._emblem.rectTransform.Left(8, 26, 26);
+            view._name = _kit.Text(plate.transform, "Name", 25, Theme.Text, TextAlignmentOptions.Center, true);
+            view._name.rectTransform.Fill(38, 0, 8, 0);
+            var crown = _kit.Image(root, "Crown", "crown", Theme.Accent);
+            crown.rectTransform.Center(44, 44).anchoredPosition = new Vector2(0, 62);
+            view._crown = crown.gameObject;
+
+            var shield = UiKit.Node(root, "Shield").Center(0, 0);
+            view._shield = shield.gameObject;
+            _kit.Image(shield, "Bubble", "glow", WithAlpha(Theme.Shield, 0.4f)).rectTransform.Center(190, 190);
+            _kit.Image(shield, "Edge", "ring", Theme.Shield).rectTransform.Center(140, 140);
+            var timer = _kit.Image(shield, "TimerPlate", "bar", Theme.Panel);
+            timer.rectTransform.Center(84, 36).anchoredPosition = new Vector2(0, 74);
+            view._timer = _kit.Text(timer.transform, "Timer", 26, Theme.Shield, TextAlignmentOptions.Center, true);
+            view._timer.rectTransform.Fill();
+            return view;
+        }
+
+        private static Color WithAlpha(Color color, float alpha) => new Color(color.r, color.g, color.b, alpha);
+
+        private AlertView Alert(Transform parent)
+        {
+            var button = _kit.Button(parent, "Alert", Theme.Panel);
+            Place(button.Rect(),
+                portrait: Placement(1, 1, 1, 1, 1, 1, -Edge, -Edge - TopHeight - 76 - Gap * 2, 470, 106),
+                landscape: Placement(1, 1, 1, 1, 1, 1, -Edge, -Edge - 76 - Gap, 470, 106));
+            var view = button.gameObject.AddComponent<AlertView>();
+            view._button = button;
+            _kit.Image(button.transform, "Outline", "panelline", Theme.Enemy).rectTransform.Fill();
+            view._icon = _kit.Image(button.transform, "Icon", "alert", Theme.Enemy).rectTransform.Left(18, 60, 60);
+            view._title = _kit.Text(button.transform, "Title", 28, Theme.Text, TextAlignmentOptions.Left, true);
+            view._title.rectTransform.Top(96, 14, 12, 40);
+            view._status = _kit.Text(button.transform, "Status", 30, Theme.Warning, TextAlignmentOptions.Left, true);
+            view._status.rectTransform.Top(96, 14, 54, 38);
+            button.gameObject.SetActive(false);
+            return view;
+        }
+
+        private BattleEffectView BattleEffect()
+        {
+            var root = UiKit.Node(null, "BattleEffect").Center(100, 100);
+            var view = root.gameObject.AddComponent<BattleEffectView>();
+            view._flash = _kit.Image(root, "Flash", "disc", Color.white);
+            view._flash.rectTransform.Center(120, 120);
+            view._ring = _kit.Image(root, "Ring", "ring", Theme.Accent);
+            view._ring.rectTransform.Center(130, 130);
+            view._sparks = new Image[8];
+            for (var i = 0; i < view._sparks.Length; i++)
+            {
+                view._sparks[i] = _kit.Image(root, "Spark" + i, "disc", Theme.Accent);
+                view._sparks[i].rectTransform.Center(26, 26);
+            }
+            return Save(view);
+        }
+
+        private SealView Seal()
+        {
+            var root = UiKit.Node(null, "Seal").Center(150, 150);
+            var view = root.gameObject.AddComponent<SealView>();
+            view._theme = Theme;
+            view._group = Group(root.gameObject);
+            _kit.Image(root, "Shadow", "disc", new Color(0, 0, 0, 0.35f)).rectTransform.Center(150, 150).anchoredPosition = new Vector2(6, -8);
+            _kit.Image(root, "Wax", "wax", Theme.Wax).rectTransform.Center(160, 160);
+            _kit.Image(root, "Rim", "ring", new Color(0.3f, 0.04f, 0.04f, 0.7f)).rectTransform.Center(112, 112);
+            _kit.Image(root, "Emblem", "sun", new Color32(0xF3, 0xB7, 0xA6, 0xFF)).rectTransform.Center(64, 64);
+            return Save(view);
+        }
+
+        private PieceEffectView PieceEffect()
+        {
+            var root = UiKit.Node(null, "PieceEffect").Center(0, 0);
+            var view = root.gameObject.AddComponent<PieceEffectView>();
+            view._theme = Theme;
+            view._group = Group(root.gameObject);
+            view._shadow = _kit.Image(root, "Shadow", "disc", new Color(0.1f, 0.06f, 0.02f, 0.5f)).rectTransform.Center(120, 44);
+            view._piece = _kit.Image(root, "Piece", "figure", Theme.Wood);
+            view._piece.rectTransform.Center(150, 150).pivot = new Vector2(0.5f, 0.06f);
+            return Save(view);
+        }
+
+        private LootIconView LootIcon()
+        {
+            var root = _kit.Image(null, "LootIcon", "disc", Theme.Panel);
+            root.rectTransform.Center(64, 64);
+            var view = root.gameObject.AddComponent<LootIconView>();
+            view._icon = _kit.Image(root.transform, "Icon", "farm", Theme.Accent);
+            view._icon.rectTransform.Center(44, 44);
             return Save(view);
         }
 
@@ -359,11 +762,20 @@ namespace WarTable.EditorTools
             var view = root.gameObject.AddComponent<MarchTokenView>();
             view._theme = Theme;
             view._group = Group(root.gameObject);
-            _kit.Image(root, "Border", "disc", Theme.Panel).rectTransform.Center(76, 76);
-            view._plate = _kit.Image(root, "Plate", "disc", Theme.Accent);
+            var disc = UiKit.Node(root, "Disc").Fill();
+            view._disc = Group(disc.gameObject);
+            view._border = _kit.Image(disc, "Border", "disc", Theme.Panel);
+            view._border.rectTransform.Center(76, 76);
+            view._plate = _kit.Image(disc, "Plate", "disc", Theme.Accent);
             view._plate.rectTransform.Center(64, 64);
-            view._icon = _kit.Image(root, "Icon", "infantry", Theme.TextOnAccent);
+            view._icon = _kit.Image(disc, "Icon", "infantry", Theme.TextOnAccent);
             view._icon.rectTransform.Center(42, 42);
+            var piece = UiKit.Node(root, "Piece").Fill();
+            view._pieceGroup = Group(piece.gameObject);
+            view._pieceGroup.alpha = 0;
+            _kit.Image(piece, "Shadow", "disc", new Color(0.12f, 0.08f, 0.03f, 0.45f)).rectTransform.Center(64, 24).anchoredPosition = new Vector2(8, -22);
+            view._piece = _kit.Image(piece, "Figure", "figure", Theme.Wood);
+            view._piece.rectTransform.Center(92, 92).anchoredPosition = new Vector2(0, 16);
             return Save(view);
         }
 
@@ -372,9 +784,9 @@ namespace WarTable.EditorTools
             var root = _kit.Image(null, "ResourcePill", "panel", Theme.Panel);
             root.rectTransform.sizeDelta = new Vector2(240, 84);
             var view = root.gameObject.AddComponent<ResourcePill>();
-            view._icon = _kit.Image(root.transform, "Icon", "farm", Theme.Accent).rectTransform.At(0, 0.5f, 18, 0, 50, 50);
-            view._value = _kit.Text(root.transform, "Value", 36, Theme.Text, TextAlignmentOptions.Left, true);
-            view._value.rectTransform.Fill(82, 0, 10, 0);
+            view._icon = _kit.Image(root.transform, "Icon", "farm", Theme.Accent).rectTransform.At(0, 0.5f, 18, 0, 42, 42);
+            view._value = _kit.Text(root.transform, "Value", 34, Theme.Text, TextAlignmentOptions.Left, true);
+            view._value.rectTransform.Fill(74, 0, 10, 0);
             return Save(view);
         }
 
@@ -389,11 +801,13 @@ namespace WarTable.EditorTools
             view._icon = _kit.Image(root, "Icon", "camp", Theme.Text);
             view._icon.rectTransform.At(0, 0.5f, 18, 5, 52, 52);
             view._title = _kit.Text(root, "Title", 28, Theme.Text, TextAlignmentOptions.Left, true);
-            view._title.rectTransform.Top(86, 12, 10, 38);
+            view._title.rectTransform.Top(86, 100, 10, 38);
+            view._recallButton = _kit.IconButton(root, "Recall", "recall", 48);
+            view._recallButton.Rect().At(1, 0.5f, -5, 0, 96, 96);
             view._status = _kit.Text(root, "Status", 30, Theme.TextMuted, TextAlignmentOptions.Left);
-            view._status.rectTransform.Top(86, 12, 47, 36);
+            view._status.rectTransform.Top(86, 100, 47, 36);
             view._progress = _kit.Bar(root, "Progress", Theme.Track, Theme.Accent);
-            view._progress.Rect().Bottom(18, 18, 9, 8);
+            view._progress.Rect().Bottom(18, 110, 9, 8);
             return Save(view);
         }
 
@@ -428,14 +842,19 @@ namespace WarTable.EditorTools
             var highlight = _kit.Image(root, "Highlight", "panelline", Theme.Accent);
             highlight.rectTransform.Fill(0, 4, 0, 4);
             view._highlight = highlight.gameObject;
+            view._medal = _kit.Image(root, "Medal", "disc", Theme.Accent);
+            view._medal.rectTransform.Left(94, 58, 58);
             view._rank = _kit.Text(root, "Rank", 32, Theme.TextMuted, TextAlignmentOptions.Right, true);
             view._rank.rectTransform.Left(16, 116, 60);
             view._name = _kit.Text(root, "Name", 34, Theme.Text, TextAlignmentOptions.Left, true);
-            view._name.rectTransform.Fill(160, 0, 360, 0);
+            view._name.rectTransform.Fill(160, 0, 460, 0);
             view._role = _kit.Text(root, "Role", 30, Theme.TextMuted, TextAlignmentOptions.Left);
-            view._role.rectTransform.At(1, 0.5f, -190, 0, 150, 60);
+            view._role.rectTransform.At(1, 0.5f, -290, 0, 150, 60);
             view._power = _kit.Text(root, "Power", 34, Theme.Text, TextAlignmentOptions.Right, true);
-            view._power.rectTransform.At(1, 0.5f, -24, 0, 156, 60);
+            view._power.rectTransform.At(1, 0.5f, -124, 0, 156, 60);
+            view._mapButton = RowButton(root, "Map");
+            view._mapButton.Rect().At(1, 0.5f, -4, 0, 96, 96);
+            _kit.Image(view._mapButton.transform, "Icon", "pin", Theme.Accent).rectTransform.Center(48, 48);
             return Save(view);
         }
 
@@ -453,6 +872,12 @@ namespace WarTable.EditorTools
             view._text = ChatText(bubble.transform, "Text");
             view._text.rectTransform.Fill(UI.ChatRow.SidePadding, 0, UI.ChatRow.SidePadding, UI.ChatRow.TextTop);
             view._card = RallyCard(bubble.transform);
+            view._avatar = _kit.Image(root, "Avatar", "disc", Theme.Ally);
+            view._avatar.rectTransform.At(0, 1, 0, -UI.ChatRow.Gap, 62, 62);
+            view._initial = _kit.Text(view._avatar.transform, "Initial", 32, Theme.TextOnAccent, TextAlignmentOptions.Center, true);
+            view._initial.rectTransform.Fill();
+            view._authorButton = RowTouch(root, "AuthorTouch");
+            view._authorButton.Rect().At(0, 1, 0, 0, 420, 96);
             return Save(view);
         }
 
@@ -489,7 +914,7 @@ namespace WarTable.EditorTools
             view._balance = _kit.Bar(power, "Balance", Theme.Track, Theme.Player);
             view._balance.Rect().Bottom(0, 0, 8, 22);
 
-            view._actionButton = RowButton(root.transform, "Action", Theme.Track);
+            view._actionButton = RowButton(root.transform, "Action", Theme.Button);
             view._actionButton.Rect().At(1, 0, 0, 0, actionWidth, 100);
             view._actionLabel = ButtonText(view._actionButton, 34, Theme.Text);
             return view;
@@ -499,6 +924,17 @@ namespace WarTable.EditorTools
         private Button RowButton(Transform parent, string name, Color? color = null)
         {
             var button = _kit.Button(parent, name, color ?? Theme.PanelRaised);
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            return button;
+        }
+
+        /// <summary>A touch area over something that is already drawn.</summary>
+        private static Button RowTouch(Transform parent, string name)
+        {
+            var area = UiKit.Blocker(parent);
+            area.name = name;
+            var button = area.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
             return button;
         }
@@ -534,6 +970,7 @@ namespace WarTable.EditorTools
             root.sizeDelta = new Vector2(968, 92);
             var view = root.gameObject.AddComponent<LossRow>();
             view._theme = Theme;
+            view._group = Group(root.gameObject);
             view._icon = _kit.Image(root, "Icon", "infantry", Theme.Text);
             view._icon.rectTransform.Center(60, 60);
 
@@ -563,7 +1000,7 @@ namespace WarTable.EditorTools
 
         private NetLabPanel NetLab(Transform parent)
         {
-            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, Edge + 136, 860, 440);
+            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, ChatTop + Gap, 860, 440);
             _kit.Panel(root, "Panel");
             var view = root.gameObject.AddComponent<NetLabPanel>();
             _kit.Label(root, "net.title", 38, Theme.Text, TextAlignmentOptions.Left, true).rectTransform.Top(28, 28, 20, 52);
@@ -581,9 +1018,9 @@ namespace WarTable.EditorTools
 
         private Toggle LabToggle(Transform parent, string name, string key, float top)
         {
-            _kit.Label(parent, key, 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(0, 112, top, 100);
+            _kit.Label(parent, key, 32, Theme.Text, TextAlignmentOptions.Left).rectTransform.Top(0, 120, top, 100);
             var toggle = _kit.Toggle(parent, name);
-            toggle.Rect().At(1, 1, 0, -top, 100, 100);
+            toggle.Rect().At(1, 1, 0, -top, 112, 100);
             return toggle;
         }
 
@@ -601,8 +1038,8 @@ namespace WarTable.EditorTools
         {
             var panel = _kit.Image(parent, "Performance", "panel", Theme.Track);
             Place(panel.rectTransform,
-                portrait: Placement(0, 1, 1, 1, 0.5f, 1, 0, -Edge, -Edge * 2, 84),
-                landscape: Placement(0, 1, 0, 1, 0, 1, Edge, -Edge, 980, 84));
+                portrait: Placement(0, 1, 1, 1, 0.5f, 1, 0, -Edge, -Edge * 2, TopHeight),
+                landscape: Placement(0, 1, 0, 1, 0, 1, Edge, -Edge, 980, TopHeight));
             SortAbove(panel.rectTransform, 39);
 
             var view = panel.gameObject.AddComponent<PerformancePanel>();
@@ -642,7 +1079,7 @@ namespace WarTable.EditorTools
             view._group.ignoreParentGroups = true;
             view._mapPlace = UiKit.Node(root, "MapPlace");
             Place(view._mapPlace,
-                portrait: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -490, 900, 92),
+                portrait: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -508, 900, 92),
                 landscape: Placement(0.5f, 1, 0.5f, 1, 0.5f, 1, 0, -132, 900, 92));
             view._modalPlace = UiKit.Node(root, "ModalPlace");
             Place(view._modalPlace,
