@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using WarTable.Core;
 
 namespace WarTable.UI
@@ -14,20 +13,16 @@ namespace WarTable.UI
         private readonly MapViewport _viewport;
         private readonly HashSet<long> _announcedReturns = new HashSet<long>();
         private int _unread;
-        private bool _netLabOpen;
         private bool _isCovered;
+        private double _now;
 
-        public HudPresenter(HudView view, GameClient client, MapViewport viewport, NetworkConditions network, UiTheme theme)
+        public HudPresenter(HudView view, GameClient client, MapViewport viewport, UiTheme theme)
         {
             _view = view;
             _client = client;
             _theme = theme;
             _viewport = viewport;
 
-            view._netLab.Bind(network);
-            view._netLab.gameObject.SetActive(false);
-            BindDemoSwitches();
-            view._netLabButton.onClick.AddListener(ToggleNetLab);
             view._reportsButton.onClick.AddListener(OpenReports);
             foreach (var slot in view._slots)
             {
@@ -52,11 +47,11 @@ namespace WarTable.UI
 
         public void Tick(double now, float deltaTime, bool isCovered)
         {
+            _now = now;
             _isCovered = isCovered;
             foreach (var slot in _view._slots) slot.Tick(now);
             _view._alert.Tick(now);
             _view._toast.Tick(deltaTime, isCovered);
-            _view._performance.Tick();
         }
 
         private void Refresh()
@@ -142,33 +137,9 @@ namespace WarTable.UI
         private void FollowMarch(MarchSlotView slot)
         {
             var position = slot.March != null
-                ? slot.March.PositionAt(Time.unscaledTimeAsDouble)
+                ? slot.March.PositionAt(_now)
                 : _client.Nodes[slot.TargetId].Position;
             _viewport.FocusOn(position, MapPresenter.CloseZoom);
-        }
-
-        private void BindDemoSwitches()
-        {
-            _view._performance.gameObject.SetActive(DemoSettings.ShowsPerformance);
-            _view._netLab._performance.SetIsOnWithoutNotify(DemoSettings.ShowsPerformance);
-            _view._netLab._performance.onValueChanged.AddListener(value =>
-            {
-                DemoSettings.ShowsPerformance = value;
-                _view._performance.gameObject.SetActive(value);
-            });
-
-            _view._netLab._largeMap.SetIsOnWithoutNotify(DemoSettings.HasLargeMap);
-            _view._netLab._largeMap.onValueChanged.AddListener(value =>
-            {
-                DemoSettings.HasLargeMap = value;
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            });
-        }
-
-        private void ToggleNetLab()
-        {
-            _netLabOpen = !_netLabOpen;
-            _view._netLab.gameObject.SetActive(_netLabOpen);
         }
     }
 }

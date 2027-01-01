@@ -114,10 +114,10 @@ namespace WarTable.UI
 
         private void OnDestroy()
         {
-            Destroy(_lands);
-            Destroy(_terrainMaterial);
-            Destroy(_miniMapMaterial);
-            Destroy(_routeMaterial);
+            UiExtensions.Release(_lands);
+            UiExtensions.Release(_terrainMaterial);
+            UiExtensions.Release(_miniMapMaterial);
+            UiExtensions.Release(_routeMaterial);
         }
     }
 }

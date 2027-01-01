@@ -25,6 +25,8 @@ namespace WarTable.Core
             public ChatMessage Draft;
             public double SentAt;
             public int Attempts;
+            /// <summary>Unlike Attempts, never starts again.</summary>
+            public int Transmissions;
             public bool Abandoned;
             public bool Failed;
         }
@@ -39,6 +41,7 @@ namespace WarTable.Core
         private readonly List<ChatEntry> _chat = new List<ChatEntry>();
         private readonly double _timeout;
         private readonly int _maxAttempts;
+        private readonly NetworkLog _log;
 
         private PlayerState _confirmed;
         private long _sequence;
@@ -46,14 +49,17 @@ namespace WarTable.Core
         private double _now;
         private double _snapshotSentAt;
         private bool _awaitingSnapshot;
+        private int _snapshotAttempts;
 
-        public GameClient(IGameTransport transport, WorldData world, long firstKey = 1, double timeout = 2, int maxAttempts = 4)
+        public GameClient(IGameTransport transport, WorldData world, long firstKey = 1, double timeout = 2, int maxAttempts = 4,
+            NetworkLog log = null)
         {
             _transport = transport;
             _nodes = (MapNode[])world.Nodes.Clone();
             _nextKey = firstKey;
             _timeout = timeout;
             _maxAttempts = maxAttempts;
+            _log = log;
             HomeId = world.HomeId;
             _confirmed = new PlayerState(default, default, Array.Empty<March>(), Array.Empty<Rally>(), 0, Array.Empty<March>());
 
@@ -250,6 +256,8 @@ namespace WarTable.Core
         {
             order.SentAt = _now;
             order.Attempts++;
+            order.Transmissions++;
+            _log?.RequestSent(order.Request, order.Transmissions, _now);
             _transport.Send(order.Request);
         }
 
@@ -257,7 +265,9 @@ namespace WarTable.Core
         {
             _awaitingSnapshot = true;
             _snapshotSentAt = _now;
-            _transport.Send(ClientRequest.Snapshot());
+            var request = ClientRequest.Snapshot();
+            _log?.RequestSent(request, ++_snapshotAttempts, _now);
+            _transport.Send(request);
         }
 
         private void OnConnectionChanged(bool connected)
@@ -273,6 +283,7 @@ namespace WarTable.Core
 
         private void OnMessage(ServerMessage message)
         {
+            if (!_inFlight.Exists(order => order.Request.Key == message.Key)) _log?.MessageReceived(message, _now);
             if (message.Kind == MessageKind.Snapshot)
             {
                 ApplySnapshot(message);
@@ -293,7 +304,7 @@ namespace WarTable.Core
             if (message.Sequence == expected) _sequence = message.Sequence;
             _confirmed = message.State;
 
-            var settled = message.Kind == MessageKind.OrderResult && Settle(message.Key);
+            var settled = message.Kind == MessageKind.OrderResult && Settle(message.Key, message.Error);
             if (message.Chat != null) Settle(message.Key);
             if (message.Node != null) SetNode(message.Node);
             Recompute();
@@ -309,6 +320,7 @@ namespace WarTable.Core
             if (snapshot.Sequence < _sequence) return;
 
             _awaitingSnapshot = false;
+            _snapshotAttempts = 0;
             _sequence = snapshot.Sequence;
             _confirmed = snapshot.State;
 
@@ -318,6 +330,7 @@ namespace WarTable.Core
             {
                 var accepted = Array.IndexOf(snapshot.AcceptedKeys, _inFlight[i].Request.Key) >= 0;
                 if (!accepted && (!_inFlight[i].Abandoned || _inFlight[i].Failed)) continue;
+                LogSettled(_inFlight[i], accepted ? NetworkState.Confirmed : NetworkState.NoAnswer);
                 if (!accepted && _inFlight[i].Draft != null)
                 {
                     _inFlight[i].Failed = true;
@@ -346,16 +359,20 @@ namespace WarTable.Core
             }
         }
 
-        private bool Settle(long key)
+        private bool Settle(long key, OrderError error = OrderError.None)
         {
             for (var i = 0; i < _inFlight.Count; i++)
             {
                 if (_inFlight[i].Request.Key != key) continue;
+                LogSettled(_inFlight[i], error == OrderError.None ? NetworkState.Confirmed : NetworkState.Rejected);
                 _inFlight.RemoveAt(i);
                 return true;
             }
             return false;
         }
+
+        private void LogSettled(InFlight order, NetworkState state) =>
+            _log?.RequestSettled(order.Request, order.Transmissions, state, _now);
 
         private void SetNode(MapNode node)
         {

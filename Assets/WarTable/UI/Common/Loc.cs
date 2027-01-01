@@ -20,6 +20,16 @@ namespace WarTable.UI
             "rally.pending", "rally.gathering", "rally.marching", "rally.won", "rally.lost", "rally.cancelled", "rally.taken"
         };
         private static readonly string[] RallyActionKeys = { "", "rally.join", "rally.leave", "rally.cancel" };
+        private static readonly string[] RequestKeys =
+            { "log.army", "rally.start", "rally.join", "rally.leave", "log.recall", "log.chat", "log.snapshot" };
+        private static readonly string[] MessageKeys =
+        {
+            "", "log.answer", "log.battle", "log.returned", "log.arrived", "log.rally", "log.world", "log.chat", "log.snapshot"
+        };
+        private static readonly string[] NetworkStateKeys =
+        {
+            "log.sent", "log.retried", "log.lost", "log.executed", "log.repeated", "log.confirmed", "log.rejected", "log.noanswer", "log.received"
+        };
         private static readonly string[] RoleKeys = { "alliance.member", "alliance.officer", "alliance.leader" };
 
         private static readonly Dictionary<string, string> Table = new Dictionary<string, string>();
@@ -56,6 +66,9 @@ namespace WarTable.UI
         public static string Error(OrderError error) => Get(ErrorKeys[(int)error]);
         public static string RallyState(RallyState state) => Get(RallyStateKeys[(int)state]);
         public static string RallyAction(RallyAction action) => Get(RallyActionKeys[(int)action]);
+        public static string NetworkSubject(in NetworkEvent entry) =>
+            Get(entry.Request != null ? RequestKeys[(int)entry.Request.Value] : MessageKeys[(int)entry.Message]);
+        public static string NetworkState(NetworkState state) => Get(NetworkStateKeys[(int)state]);
         public static string Role(AllianceRole role) => Get(RoleKeys[(int)role]);
         public static string NodeTitle(MapNode node) => Format("node.title", NodeName(node), node.Level);
 

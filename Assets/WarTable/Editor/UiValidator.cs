@@ -18,12 +18,15 @@ namespace WarTable.EditorTools
         public readonly struct Issue
         {
             public readonly GameObject Prefab;
+            /// <summary>Inside the prefab.</summary>
+            public readonly GameObject Object;
             public readonly string Path;
             public readonly string Message;
 
-            public Issue(GameObject prefab, string path, string message)
+            public Issue(GameObject prefab, GameObject target, string path, string message)
             {
                 Prefab = prefab;
+                Object = target;
                 Path = path;
                 Message = message;
             }
@@ -47,7 +50,7 @@ namespace WarTable.EditorTools
         {
             foreach (var transform in prefab.GetComponentsInChildren<Transform>(true))
             {
-                void Report(string message) => issues.Add(new Issue(prefab, PathOf(transform, prefab.transform), message));
+                void Report(string message) => issues.Add(new Issue(prefab, transform.gameObject, PathOf(transform, prefab.transform), message));
 
                 if (GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(transform.gameObject) > 0) Report("Missing script");
                 CheckRaycast(transform, Report);
@@ -126,37 +129,6 @@ namespace WarTable.EditorTools
             var path = string.Empty;
             for (; transform != root; transform = transform.parent) path = transform.name + (path.Length > 0 ? "/" + path : string.Empty);
             return path;
-        }
-    }
-
-    public sealed class UiValidatorWindow : EditorWindow
-    {
-        private const string Folder = "Assets/WarTable";
-
-        private List<UiValidator.Issue> _issues = new List<UiValidator.Issue>();
-        private Vector2 _scroll;
-
-        [MenuItem("War Table/Validate UI")]
-        private static void Open()
-        {
-            var window = GetWindow<UiValidatorWindow>("UI Validator");
-            window.Run();
-        }
-
-        private void Run() => _issues = UiValidator.ValidateFolder(Folder);
-
-        private void OnGUI()
-        {
-            if (GUILayout.Button("Check again", GUILayout.Height(28))) Run();
-            EditorGUILayout.HelpBox(_issues.Count == 0 ? "No issues found." : $"Issues found: {_issues.Count}",
-                _issues.Count == 0 ? MessageType.Info : MessageType.Warning);
-
-            _scroll = EditorGUILayout.BeginScrollView(_scroll);
-            foreach (var issue in _issues)
-            {
-                if (GUILayout.Button(issue.ToString(), EditorStyles.linkLabel)) AssetDatabase.OpenAsset(issue.Prefab);
-            }
-            EditorGUILayout.EndScrollView();
         }
     }
 }

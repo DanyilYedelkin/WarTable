@@ -17,6 +17,8 @@ namespace WarTable.EditorTools
         private const float Gap = 12;
         private const float CommanderWidth = 300;
         private const float TopHeight = 116;
+        private const float SlotWidth = 390;
+        private const float LogRowHeight = 48;
         private const float BarHeight = 132;
         private const float BarWidth = 760; // in landscape
         private const float MiniMapSize = 220;
@@ -157,6 +159,7 @@ namespace WarTable.EditorTools
             var slotPrefab = MarchSlot();
             var pillPrefab = ResourcePill();
             var lootPrefab = LootIcon();
+            var logRow = NetworkLogRow();
 
             var root = ScreenRoot("Hud", 10);
             var view = root.gameObject.AddComponent<HudView>();
@@ -177,7 +180,7 @@ namespace WarTable.EditorTools
                 view._resources[i]._icon.GetComponent<Image>().color = Theme.ResourceColors[i];
             }
 
-            var slots = UiKit.Node(safe, "Marches").At(0, 1, Edge, -Edge - TopHeight - Gap, 390, 340);
+            var slots = UiKit.Node(safe, "Marches").At(0, 1, Edge, -Edge - TopHeight - Gap, SlotWidth, 340);
             view._slots = new MarchSlotView[3];
             for (var i = 0; i < 3; i++)
             {
@@ -217,6 +220,7 @@ namespace WarTable.EditorTools
             view._allianceBadge = Badge(view._allianceButton.transform);
             view._netLabButton = BarButton(bar.transform, 3, "NetLabButton", "network", "hud.network");
             view._netLab = NetLab(safe);
+            view._networkLog = NetworkLog(safe, logRow);
             view._toast = Toast(safe);
             view._performance = Performance(safe);
 
@@ -346,7 +350,7 @@ namespace WarTable.EditorTools
 
         public PlaceMenu PlaceMenu()
         {
-            var root = ScreenRoot("PlaceMenu", 9); // under the HUD
+            var root = ScreenRoot("PlaceMenu", 12); // above the alert and the toasts of the HUD
             Group(root.gameObject);
             var view = root.gameObject.AddComponent<PlaceMenu>();
             view._theme = Theme;
@@ -355,7 +359,7 @@ namespace WarTable.EditorTools
 
             var plate = _kit.Image(view._center, "TitlePlate", "panel", Theme.Panel);
             plate.rectTransform.Center(540, 104).anchoredPosition = new Vector2(0, -128);
-            view._title = _kit.Text(plate.transform, "Title", 32, Theme.Text, TextAlignmentOptions.Center, true);
+            view._title = _kit.Title(plate.transform, 32, TextAlignmentOptions.Center);
             view._title.rectTransform.Top(12, 12, 8, 44);
             view._detail = _kit.Text(plate.transform, "Detail", 30, Theme.TextMuted, TextAlignmentOptions.Center, true);
             view._detail.rectTransform.Top(12, 12, 52, 42);
@@ -396,7 +400,7 @@ namespace WarTable.EditorTools
                 portrait: Placement(0, 0, 1, 0, 0.5f, 0, 0, Edge, -Edge * 2, 380),
                 landscape: Placement(0.5f, 0, 0.5f, 0, 0.5f, 0, 0, Edge, 960, 380));
             var body = view._body;
-            view._title = _kit.Text(body, "Title", 40, Theme.Text, TextAlignmentOptions.Left, true);
+            view._title = _kit.Title(body, 40, TextAlignmentOptions.Left);
             view._title.rectTransform.Top(32, 140, 22, 54);
             view._verdict = _kit.Text(body, "Verdict", 34, Theme.Player, TextAlignmentOptions.Left, true);
             view._verdict.rectTransform.Top(230, 140, 80, 46);
@@ -427,7 +431,7 @@ namespace WarTable.EditorTools
             view._rim.rectTransform.At(0, 1, 28, -24, 124, 124);
             view._icon = _kit.Image(view._rim.transform, "Icon", "camp", Theme.Neutral);
             view._icon.rectTransform.Center(64, 64);
-            view._title = _kit.Text(body, "Title", 44, Theme.Text, TextAlignmentOptions.Left, true);
+            view._title = _kit.Title(body, 44, TextAlignmentOptions.Left);
             view._title.rectTransform.Top(172, 140, 30, 58);
             view._status = _kit.Text(body, "Status", 32, Theme.Neutral, TextAlignmentOptions.Left);
             view._status.rectTransform.Top(172, 140, 90, 44);
@@ -455,7 +459,7 @@ namespace WarTable.EditorTools
             var view = ModalScreen<DispatchScreen>("DispatchScreen", 21, height: 960);
             var body = view._body;
 
-            view._title = _kit.Text(body, "Title", 42, Theme.Text, TextAlignmentOptions.Left, true);
+            view._title = _kit.Title(body, 42, TextAlignmentOptions.Left);
             view._title.rectTransform.Top(32, 140, 24, 96);
 
             view._rows = new TroopRow[4];
@@ -600,6 +604,9 @@ namespace WarTable.EditorTools
             var chat = UiKit.Node(body, "Chat").Fill(28, 28, 28, 144);
             view._chatPanel = chat.gameObject;
             view._chat = _kit.List(chat, "Messages", chatRow, UI.ChatRow.MinHeight);
+            var empty = _kit.Label(view._chat.transform, "chat.empty", 34, Theme.TextMuted, TextAlignmentOptions.Center);
+            empty.rectTransform.Fill();
+            view._chatEmpty = empty.gameObject;
             view._chatBottom = footer;
             view._optionalButtonHeight = optional + 12;
             view._chat.Rect().Fill(0, view._chatBottom, 0, 0);
@@ -1000,7 +1007,7 @@ namespace WarTable.EditorTools
 
         private NetLabPanel NetLab(Transform parent)
         {
-            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, ChatTop + Gap, 860, 440);
+            var root = UiKit.Node(parent, "NetLab").At(0, 0, Edge, ChatTop + Gap, 860, 464);
             _kit.Panel(root, "Panel");
             var view = root.gameObject.AddComponent<NetLabPanel>();
             _kit.Label(root, "net.title", 38, Theme.Text, TextAlignmentOptions.Left, true).rectTransform.Top(28, 28, 20, 52);
@@ -1012,9 +1019,64 @@ namespace WarTable.EditorTools
             var demo = UiKit.Node(root, "Demo").Fill(460, 0, 28, 84);
             view._performance = LabToggle(demo, "Performance", "net.performance", 0);
             view._largeMap = LabToggle(demo, "LargeMap", "net.largemap", 112);
-            _kit.Label(demo, "net.restart", 28, Theme.TextMuted, TextAlignmentOptions.TopLeft).rectTransform.Top(0, 0, 220, 40);
+            _kit.Label(demo, "net.restart", 28, Theme.TextMuted, TextAlignmentOptions.TopLeft).rectTransform.Top(0, 0, 212, 40);
+            view._logButton = _kit.TextButton(demo, "Log", "net.log");
+            view._logButton.Rect().Top(0, 0, 256, 96);
             return view;
         }
+
+        private NetworkLogPanel NetworkLog(Transform parent, NetworkLogRow rowPrefab)
+        {
+            const float pad = 28;
+            var root = UiKit.Node(parent, "NetworkLog");
+            Place(root,
+                portrait: Placement(0, 0, 0, 0, 0, 0, Edge, ChatTop + Gap, 860, 700),
+                landscape: Placement(0, 0, 0, 1, 0, 0, Edge + SlotWidth + Gap, ChatTop + Gap, 760, -ChatTop - Gap * 2 - Edge - TopHeight));
+            SortAbove(root, 11); // the rows change often, the rest of the HUD doesn't
+            root.gameObject.AddComponent<GraphicRaycaster>();
+            _kit.Panel(root, "Panel");
+
+            var view = root.gameObject.AddComponent<NetworkLogPanel>();
+            _kit.Label(root, "net.log", 38, Theme.Text, TextAlignmentOptions.Left, true).rectTransform.At(0, 1, pad, -38, 260, 52);
+            view._closeButton = _kit.IconButton(root, "Close", "close", 52);
+            view._closeButton.Rect().At(1, 1, -16, -16, 96, 96);
+
+            view._onlyProblems = LabToggle(UiKit.Node(root, "Filter").At(1, 1, -140, -14, 330, 100), "OnlyProblems", "log.problems", 0);
+            var counters = UiKit.Node(root, "Counters").Top(pad, pad, 122, 80);
+            view._requests = Counter(counters, 0, 4, "log.requests");
+            view._transmissions = Counter(counters, 1, 4, "log.transmissions");
+            view._executed = Counter(counters, 2, 4, "log.executions");
+            view._repeated = Counter(counters, 3, 4, "log.skipped");
+            view._list = _kit.List(root, "Events", rowPrefab, LogRowHeight);
+            view._list.Rect().Fill(pad, 20, pad, 214);
+            return view;
+        }
+
+        private NetworkLogRow NetworkLogRow()
+        {
+            const float keyWidth = 76, repeatWidth = 56, stateWidth = 190;
+            var root = UiKit.Node(null, "NetworkLogRow").Top(0, 0, 0, LogRowHeight);
+            var view = root.gameObject.AddComponent<NetworkLogRow>();
+            view._theme = Theme;
+            view._time = LogText(root, "Time", Theme.TextMuted, TextAlignmentOptions.Right);
+            view._time.rectTransform.Left(0, 84, LogRowHeight);
+            view._arrow = _kit.Image(root, "Arrow", "pointer", Theme.TextMuted).rectTransform;
+            view._arrow.Left(100, 22, 22);
+            view._arrow.pivot = new Vector2(0.5f, 0.5f);
+            view._arrow.anchoredPosition = new Vector2(111, 0);
+            view._subject = LogText(root, "Subject", Theme.Text, TextAlignmentOptions.Left);
+            view._subject.rectTransform.Fill(136, 0, keyWidth + repeatWidth + stateWidth, 0);
+            view._key = LogText(root, "Key", Theme.TextMuted, TextAlignmentOptions.Left);
+            view._key.rectTransform.At(1, 0.5f, -repeatWidth - stateWidth, 0, keyWidth, LogRowHeight);
+            view._repeat = LogText(root, "Repeat", Theme.Warning, TextAlignmentOptions.Left);
+            view._repeat.rectTransform.At(1, 0.5f, -stateWidth, 0, repeatWidth, LogRowHeight);
+            view._state = LogText(root, "State", Theme.TextMuted, TextAlignmentOptions.Left);
+            view._state.rectTransform.At(1, 0.5f, 0, 0, stateWidth, LogRowHeight);
+            return Save(view);
+        }
+
+        private TMP_Text LogText(Transform parent, string name, Color color, TextAlignmentOptions alignment) =>
+            _kit.Text(parent, name, 27, color, alignment);
 
         private Toggle LabToggle(Transform parent, string name, string key, float top)
         {
@@ -1043,18 +1105,18 @@ namespace WarTable.EditorTools
             SortAbove(panel.rectTransform, 39);
 
             var view = panel.gameObject.AddComponent<PerformancePanel>();
-            view._fps = Counter(panel.transform, 0, "perf.fps");
-            view._frame = Counter(panel.transform, 1, "perf.worst");
-            view._garbage = Counter(panel.transform, 2, "perf.garbage");
-            view._setPass = Counter(panel.transform, 3, "perf.setpass");
-            view._memory = Counter(panel.transform, 4, "perf.memory");
+            view._fps = Counter(panel.transform, 0, 5, "perf.fps");
+            view._frame = Counter(panel.transform, 1, 5, "perf.worst");
+            view._garbage = Counter(panel.transform, 2, 5, "perf.garbage");
+            view._setPass = Counter(panel.transform, 3, 5, "perf.setpass");
+            view._memory = Counter(panel.transform, 4, 5, "perf.memory");
             panel.gameObject.SetActive(false);
             return view;
         }
 
-        private TMP_Text Counter(Transform parent, int column, string key)
+        private TMP_Text Counter(Transform parent, int column, int count, string key)
         {
-            var cell = UiKit.Node(parent, "Counter" + column).Column(column, 5, 8);
+            var cell = UiKit.Node(parent, "Counter" + column).Column(column, count, 8);
             _kit.Label(cell, key, 24, Theme.TextMuted, TextAlignmentOptions.Center).rectTransform.Top(0, 0, 6, 30);
             var value = _kit.Text(cell, "Value", 34, Theme.Text, TextAlignmentOptions.Center, true);
             value.rectTransform.Bottom(0, 0, 4, 44);

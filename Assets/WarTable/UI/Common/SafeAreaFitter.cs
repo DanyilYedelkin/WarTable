@@ -15,11 +15,12 @@ namespace WarTable.UI
 
         private void Apply()
         {
-            if (Screen.width <= 0 || Screen.height <= 0) return;
-            var safe = Screen.safeArea;
+            var size = ScreenShape.Size;
+            if (size.x <= 0 || size.y <= 0) return;
+            var safe = ScreenShape.SafeArea;
             var rect = (RectTransform)transform;
-            rect.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
-            rect.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+            rect.anchorMin = safe.min / size;
+            rect.anchorMax = safe.max / size;
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
         }

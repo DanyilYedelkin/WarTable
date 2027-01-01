@@ -14,7 +14,7 @@ namespace WarTable.EditorTools
     public static class ProjectBuilder
     {
         private const string Generated = "Assets/WarTable/Generated";
-        private const string ScenePath = "Assets/WarTable/Scenes/WarTable.unity";
+        internal const string ScenePath = "Assets/WarTable/Scenes/WarTable.unity";
 
         [MenuItem("War Table/Build Project", priority = 0)]
         public static void Build()

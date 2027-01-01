@@ -57,6 +57,7 @@ namespace WarTable.UI
             }
             screen._ranking.Setup(roster.Count, BindMember, created: row => ((RankRow)row).MapClicked += ShowBase);
             screen._chat.Setup(client.Chat.Count, BindMessage, MeasureMessage, ListenToRow);
+            ShowEmptyChat();
             screen.SetFailedCount(0);
             screen.SetRally(null);
             screen.SetTab(AllianceTab.Ranking);
@@ -194,12 +195,19 @@ namespace WarTable.UI
             // don't pull the player down if they scrolled up to read
             var follow = IsChatVisible && _screen._chat.IsAtEnd;
             _screen._chat.SetCount(_client.Chat.Count, IsChatVisible);
+            _screen.SetChatEmpty(_client.Chat.Count == 0);
             var hasNew = _client.Chat.Count > _shownMessages;
             _shownMessages = _client.Chat.Count;
             if (hasNew) ShowPreview(_client.Chat[_shownMessages - 1].Message);
             if (!follow) return;
             _screen._chat.ScrollToEnd();
             if (hasNew && _screen._chat.Find(_shownMessages - 1) is ChatRow last) last.Appear();
+        }
+
+        private void ShowEmptyChat()
+        {
+            _screen.SetChatEmpty(true);
+            _hud._chatPreview.Set(Loc.Get("alliance.chat"), _screen._theme.Accent, Loc.Get("chat.empty"));
         }
 
         private void ShowPreview(ChatMessage message)

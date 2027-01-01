@@ -27,6 +27,7 @@ namespace WarTable.UI
 
         [Header("Chat")]
         [SerializeField] internal VirtualList _chat;
+        [SerializeField] internal GameObject _chatEmpty;
         [SerializeField] internal Button _retryButton;
         [SerializeField] internal TMP_Text _retryLabel;
         [SerializeField] internal TextField _input;
@@ -73,6 +74,8 @@ namespace WarTable.UI
         }
 
         public void SetOurRank(string text) => _ourRank.text = text;
+
+        public void SetChatEmpty(bool isEmpty) => _chatEmpty.SetActive(isEmpty);
 
         public void SetFailedCount(int count)
         {

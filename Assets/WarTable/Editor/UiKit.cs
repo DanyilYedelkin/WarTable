@@ -70,6 +70,16 @@ namespace WarTable.EditorTools
             return text;
         }
 
+        /// <summary>For titles with a name of a player: a smaller text is better than one without its end.</summary>
+        public TMP_Text Title(Transform parent, float size, TextAlignmentOptions alignment)
+        {
+            var text = Text(parent, "Title", size, Theme.Text, alignment, true);
+            text.enableAutoSizing = true;
+            text.fontSizeMin = size * 0.65f;
+            text.fontSizeMax = size;
+            return text;
+        }
+
         public TMP_Text Label(Transform parent, string key, float size, Color color, TextAlignmentOptions alignment, bool bold = false)
         {
             var text = Text(parent, "Label", size, color, alignment, bold);

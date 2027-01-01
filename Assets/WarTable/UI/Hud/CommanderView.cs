@@ -24,6 +24,12 @@ namespace WarTable.UI
             _shown = power;
         }
 
-        public void SetTweenValue(float value) => _power.SetText(_text.Clear().AppendInt((long)value));
+        public void SetTweenValue(float value)
+        {
+            _text.Clear();
+            if (value < 1_000_000) _text.AppendInt((long)value);
+            else _text.AppendCompact((long)value);
+            _power.SetText(_text);
+        }
     }
 }

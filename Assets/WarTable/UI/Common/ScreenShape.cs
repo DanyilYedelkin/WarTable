@@ -5,20 +5,19 @@ namespace WarTable.UI
 {
     public static class ScreenShape
     {
-        private static Vector2Int _size;
-        private static Rect _safeArea;
-
         public static event Action Changed;
 
-        public static bool IsLandscape => Screen.width > Screen.height;
+        public static Vector2Int Size { get; private set; }
+        public static Rect SafeArea { get; private set; }
+        public static bool IsLandscape => Size.x > Size.y;
 
-        public static void Tick()
+        public static void Tick() => Set(new Vector2Int(Screen.width, Screen.height), Screen.safeArea);
+
+        internal static void Set(Vector2Int size, Rect safeArea)
         {
-            var size = new Vector2Int(Screen.width, Screen.height);
-            var safeArea = Screen.safeArea;
-            if (size == _size && safeArea == _safeArea) return;
-            _size = size;
-            _safeArea = safeArea;
+            if (size == Size && safeArea == SafeArea) return;
+            Size = size;
+            SafeArea = safeArea;
             Changed?.Invoke();
         }
 
@@ -26,7 +25,7 @@ namespace WarTable.UI
         private static void ResetStatics()
         {
             Changed = null;
-            _size = default;
+            Size = default;
         }
     }
 }
