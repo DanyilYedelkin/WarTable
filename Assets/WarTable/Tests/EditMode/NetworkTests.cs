@@ -204,16 +204,5 @@ namespace WarTable.Tests
                 Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(OrderError.None));
             Assert.That(_client.Dispatch(_target, new Army(1, 0, 0, 0)), Is.EqualTo(OrderError.NoFreeSlot));
         }
-
-        private static int FindWeakTarget(WorldData world)
-        {
-            var best = -1;
-            for (var i = 1; i < world.Nodes.Length; i++)
-            {
-                if (world.Nodes[i].Kind == NodeKind.Base) continue;
-                if (best < 0 || world.Nodes[i].Garrison.Power < world.Nodes[best].Garrison.Power) best = i;
-            }
-            return best;
-        }
     }
 }

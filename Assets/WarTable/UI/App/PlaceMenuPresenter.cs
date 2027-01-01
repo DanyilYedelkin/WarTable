@@ -46,7 +46,7 @@ namespace WarTable.UI
             if (_placeId != NoPlace) _menu.Place(_viewport.WorldToView(_client.Nodes[_placeId].Position).ToVector2());
         }
 
-        private void Open(MapNode node)
+        internal void Open(MapNode node)
         {
             _screens.CloseAll();
             if (node.IsFriendly && !node.IsAllyBase && node.Id != _client.HomeId)

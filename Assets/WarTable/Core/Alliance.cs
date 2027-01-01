@@ -49,7 +49,8 @@ namespace WarTable.Core
         private readonly AllianceMember[] _ranking;
         private readonly int[] _indexById;
 
-        private AllianceRoster(AllianceMember[] ranking)
+        /// <param name="ranking">Already sorted.</param>
+        public AllianceRoster(AllianceMember[] ranking)
         {
             _ranking = ranking;
             _indexById = new int[ranking.Length];

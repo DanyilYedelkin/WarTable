@@ -14,6 +14,7 @@ namespace WarTable.UI
         [SerializeField] internal TMP_Text _lossValue;
         [SerializeField] internal Toggle _performance;
         [SerializeField] internal Toggle _largeMap;
+        [SerializeField] internal Button _logButton;
 
         public void Bind(NetworkConditions network)
         {

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -96,6 +97,25 @@ namespace WarTable.Tests
             for (var second = 0; second < 30; second++) server.Tick(second);
 
             Assert.That(() => server.Tick(29), Is.Not.AllocatingGCMemory());
+        }
+
+        [Test]
+        public void WritingAndReadingTheNetworkLog_DoesNotAllocate()
+        {
+            var log = new NetworkLog(20);
+            var world = new ServerMessage { Kind = MessageKind.WorldChanged };
+            var chat = new ServerMessage { Kind = MessageKind.ChatPosted };
+            var events = new List<NetworkEvent>(log.Capacity);
+
+            Assert.That(() =>
+            {
+                for (var i = 0; i < 100; i++)
+                {
+                    log.MessageReceived(world, i);
+                    log.MessageLost(chat, i);
+                    log.CopyTo(events, onlyProblems: i % 2 == 0);
+                }
+            }, Is.Not.AllocatingGCMemory());
         }
 
         private T Place<T>(string prefab) where T : Component

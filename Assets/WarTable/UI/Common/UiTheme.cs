@@ -137,6 +137,21 @@ namespace WarTable.UI
             return plan.Forecast == Forecast.None ? Ally : ForecastColor(plan.Forecast);
         }
 
+        public Color NetworkColor(NetworkState state)
+        {
+            switch (state)
+            {
+                case NetworkState.Lost:
+                case NetworkState.Rejected:
+                case NetworkState.NoAnswer: return Enemy;
+                case NetworkState.Retried: return Warning;
+                case NetworkState.Repeated: return Ally;
+                case NetworkState.Executed:
+                case NetworkState.Confirmed: return Player;
+                default: return TextMuted;
+            }
+        }
+
         public Color ForecastColor(Forecast forecast)
         {
             switch (forecast)

@@ -37,7 +37,10 @@ namespace WarTable.Core
                 return true;
             }
 
-            public void Clear() => _queue.Clear();
+            public void Drop(Action<T> dropped)
+            {
+                while (_queue.Count > 0) dropped(_queue.Dequeue().Payload);
+            }
         }
 
         private readonly Channel<ClientRequest> _inbound = new Channel<ClientRequest>();
@@ -49,6 +52,7 @@ namespace WarTable.Core
         private readonly Action<int, string> _postReply;
         private readonly GameSimulation _simulation;
         private readonly Random _random;
+        private readonly NetworkLog _log;
 
         private double _now;
         private double _nextHeartbeat;
@@ -57,7 +61,7 @@ namespace WarTable.Core
 
         /// <param name="activity">Null means that the other players do nothing and say nothing.</param>
         public FakeServer(WorldData world, Army army, ResourceBundle resources, NetworkConditions network, int seed = 1,
-            WorldActivity activity = null)
+            WorldActivity activity = null, NetworkLog log = null)
         {
             var allies = Array.FindAll(world.Nodes, node => node.IsAllyBase);
             var rallies = activity != null ? new RallyScript(allies, activity.RallyInterval, seed) : null;
@@ -67,6 +71,7 @@ namespace WarTable.Core
             _simulation.RallyStarted += rally => PostChat(StoreChat(0, rally.LeaderId, string.Empty, rally.Id));
             _random = new Random(seed);
             Network = network;
+            _log = log;
             if (activity == null) return;
             _script = new ChatScript(allies);
             _simulation.AllyAttacked += node => _script.OnAttack(node.Resident.PlayerId, _now);
@@ -87,7 +92,10 @@ namespace WarTable.Core
 
         public IReadOnlyList<ChatMessage> Chat => _chat;
 
-        public void Send(in ClientRequest request) => Transmit(_inbound, request);
+        public void Send(in ClientRequest request)
+        {
+            if (!TryTransmit(_inbound, request)) _log?.RequestLost(request);
+        }
 
         public void Tick(double now)
         {
@@ -115,8 +123,8 @@ namespace WarTable.Core
             _connected = shouldBeConnected;
             if (!_connected)
             {
-                _inbound.Clear();
-                _outbound.Clear();
+                _inbound.Drop(request => _log?.RequestLost(request));
+                _outbound.Drop(message => _log?.MessageLost(message, _now));
             }
             ConnectionChanged?.Invoke(_connected);
         }
@@ -135,12 +143,14 @@ namespace WarTable.Core
             }
 
             // a retry gets the same answer and is not executed again
-            if (!_processed.TryGetValue(request.Key, out var error))
+            var isRepeated = _processed.TryGetValue(request.Key, out var error);
+            if (!isRepeated)
             {
                 error = _simulation.Execute(request);
                 _processed.Add(request.Key, error);
             }
 
+            _log?.RequestHandled(request, isRepeated, _now);
             PostState(new ServerMessage { Kind = MessageKind.OrderResult, Key = request.Key, Error = error });
         }
 
@@ -148,12 +158,14 @@ namespace WarTable.Core
         {
             if (_chatByKey.TryGetValue(request.Key, out var known))
             {
+                _log?.RequestHandled(request, isRepeated: true, _now);
                 PostChat(known);
                 return;
             }
 
             // the client never sends this; without an answer it will mark the message as failed
             if (!ChatRules.TryNormalize(request.Text, out var text)) return;
+            _log?.RequestHandled(request, isRepeated: false, _now);
             var message = StoreChat(request.Key, AllianceRoster.PlayerId, text);
             _chatByKey.Add(request.Key, message);
             PostChat(message);
@@ -197,11 +209,16 @@ namespace WarTable.Core
             });
         }
 
-        private void Post(ServerMessage message) => Transmit(_outbound, message);
-
-        private void Transmit<T>(Channel<T> channel, T payload)
+        private void Post(ServerMessage message)
         {
-            if (_connected && !IsLost()) channel.Send(payload, _now + Delay());
+            if (!TryTransmit(_outbound, message)) _log?.MessageLost(message, _now);
+        }
+
+        private bool TryTransmit<T>(Channel<T> channel, T payload)
+        {
+            if (!_connected || IsLost()) return false;
+            channel.Send(payload, _now + Delay());
+            return true;
         }
 
         private bool IsLost() => Network.LossRate > 0 && _random.NextDouble() < Network.LossRate;

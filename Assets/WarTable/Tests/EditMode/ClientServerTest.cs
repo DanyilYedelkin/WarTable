@@ -15,6 +15,7 @@ namespace WarTable.Tests
         protected FakeServer _server;
         protected GameClient _client;
         protected double _now;
+        protected NetworkLog _log;
 
         [SetUp]
         public void StartOnGoodNetwork() => Start(GoodNetwork(), seed: 1);
@@ -25,8 +26,9 @@ namespace WarTable.Tests
         {
             _now = 0;
             _network = network;
-            _server = new FakeServer(_world, StartArmy, default, _network, seed, activity);
-            _client = new GameClient(_server, _world);
+            _log = new NetworkLog();
+            _server = new FakeServer(_world, StartArmy, default, _network, seed, activity, _log);
+            _client = new GameClient(_server, _world, log: _log);
             _client.Connect(_now);
             Advance(1);
         }
@@ -39,6 +41,17 @@ namespace WarTable.Tests
                 _server.Tick(_now);
                 _client.Tick(_now);
             }
+        }
+
+        protected static int FindWeakTarget(WorldData world)
+        {
+            var best = -1;
+            for (var i = 1; i < world.Nodes.Length; i++)
+            {
+                if (world.Nodes[i].Kind == NodeKind.Base) continue;
+                if (best < 0 || world.Nodes[i].Garrison.Power < world.Nodes[best].Garrison.Power) best = i;
+            }
+            return best;
         }
 
         protected MapNode Nearest(System.Func<MapNode, bool> predicate)

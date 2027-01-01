@@ -21,6 +21,7 @@ namespace WarTable.UI
         private Func<int, float> _heightOf;
         private Vector2 _viewSize;
 
+        public bool IsAtStart => _window.Offset <= 0;
         public bool IsAtEnd => _window.IsAtEnd;
         private Vector2 ViewSize => _scroll.viewport.rect.size;
 
