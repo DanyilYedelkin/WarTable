@@ -65,6 +65,16 @@ namespace WarTable.UI
             }
         }
 
+        /// <summary>Null if the item is not on the screen.</summary>
+        public VirtualRow Find(int index)
+        {
+            foreach (var row in _rows)
+            {
+                if (row.Index == index) return row;
+            }
+            return null;
+        }
+
         public void Tick()
         {
             if (ViewSize == _viewSize) return;

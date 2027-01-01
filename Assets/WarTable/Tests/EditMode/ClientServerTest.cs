@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using WarTable.Core;
 
@@ -7,7 +8,9 @@ namespace WarTable.Tests
     {
         protected static readonly Army StartArmy = new Army(500, 400, 300, 40);
 
-        protected readonly WorldData _world = WorldGenerator.Generate();
+        protected static readonly AllianceRoster Roster = AllianceRoster.Generate(StartArmy.Power);
+
+        protected readonly WorldData _world = WorldGenerator.Generate(roster: Roster);
         protected NetworkConditions _network;
         protected FakeServer _server;
         protected GameClient _client;
@@ -18,11 +21,11 @@ namespace WarTable.Tests
 
         protected static NetworkConditions GoodNetwork() => new NetworkConditions { Latency = 0.1, Jitter = 0 };
 
-        protected void Start(NetworkConditions network, int seed, AllianceRoster roster = null, double memberRallyInterval = 0)
+        protected void Start(NetworkConditions network, int seed, WorldActivity activity = null)
         {
             _now = 0;
             _network = network;
-            _server = new FakeServer(_world, StartArmy, default, _network, seed, roster, memberRallyInterval);
+            _server = new FakeServer(_world, StartArmy, default, _network, seed, activity);
             _client = new GameClient(_server, _world);
             _client.Connect(_now);
             Advance(1);
@@ -36,6 +39,12 @@ namespace WarTable.Tests
                 _server.Tick(_now);
                 _client.Tick(_now);
             }
+        }
+
+        protected MapNode Nearest(System.Func<MapNode, bool> predicate)
+        {
+            var home = _world.Nodes[_world.HomeId].Position;
+            return _world.Nodes.Where(predicate).OrderBy(node => Float2.Distance(node.Position, home)).First();
         }
     }
 }

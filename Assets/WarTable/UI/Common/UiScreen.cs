@@ -11,7 +11,7 @@ namespace WarTable.UI
         [SerializeField] internal UiTheme _theme;
         [SerializeField] internal RectTransform _body;
         [SerializeField] internal Selectable _firstSelected;
-        [SerializeField] internal Button _closeButton;
+        [SerializeField, Optional] internal Button _closeButton;
         [Tooltip("Covers the map and closes the screen when tapped. Makes the screen modal.")]
         [SerializeField, Optional] internal Button _scrim;
 
@@ -21,6 +21,7 @@ namespace WarTable.UI
         private Action _onHidden;
 
         public event Action<UiScreen> CloseRequested;
+        public event Action Closed;
 
         public bool IsOpen { get; private set; }
         public bool IsModal => _scrim != null;
@@ -32,7 +33,7 @@ namespace WarTable.UI
             _raycaster = GetComponent<GraphicRaycaster>();
             _group = GetComponent<CanvasGroup>();
             _onHidden = () => _canvas.enabled = false;
-            _closeButton.onClick.AddListener(RequestClose);
+            if (_closeButton != null) _closeButton.onClick.AddListener(RequestClose);
             if (_scrim != null) _scrim.onClick.AddListener(RequestClose);
 
             _canvas.enabled = false;
@@ -55,8 +56,7 @@ namespace WarTable.UI
             _raycaster.enabled = true;
             _group.interactable = true;
             UiTween.Alpha(_group, _group.alpha, 1, _theme.ShowDuration);
-            if (_theme.ReducedMotion) _body.anchoredPosition = Vector2.zero;
-            else UiTween.Position(_body, new Vector2(0, -_theme.SlideDistance), Vector2.zero, _theme.ShowDuration);
+            Animate(true);
         }
 
         internal void Hide()
@@ -66,8 +66,14 @@ namespace WarTable.UI
             _raycaster.enabled = false;
             _group.interactable = false;
             UiTween.Alpha(_group, _group.alpha, 0, _theme.HideDuration, 0, _onHidden);
-            if (!_theme.ReducedMotion)
-                UiTween.Position(_body, _body.anchoredPosition, new Vector2(0, -_theme.SlideDistance * 0.5f), _theme.HideDuration);
+            Animate(false);
+            Closed?.Invoke();
+        }
+
+        protected virtual void Animate(bool isShown)
+        {
+            if (isShown) UiTween.Position(_body, new Vector2(0, -_theme.SlideDistance), Vector2.zero, _theme.ShowDuration);
+            else UiTween.Position(_body, _body.anchoredPosition, new Vector2(0, -_theme.SlideDistance * 0.5f), _theme.HideDuration);
         }
 
         internal void SetCovered(bool covered) => _group.interactable = IsOpen && !covered;
@@ -77,7 +83,8 @@ namespace WarTable.UI
         internal GameObject FocusTarget()
         {
             if (LastSelected != null && LastSelected.activeInHierarchy) return LastSelected;
-            return _firstSelected != null && _firstSelected.IsInteractable() ? _firstSelected.gameObject : _closeButton.gameObject;
+            var canSelectFirst = _firstSelected.isActiveAndEnabled && _firstSelected.IsInteractable();
+            return canSelectFirst || _closeButton == null ? _firstSelected.gameObject : _closeButton.gameObject;
         }
     }
 }

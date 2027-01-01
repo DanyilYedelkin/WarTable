@@ -5,10 +5,35 @@ namespace WarTable.Core
 {
     public static class DispatchRules
     {
-        public static OrderError Validate(IReadOnlyList<MapNode> nodes, int nodeId, Army army, Army available, int usedSlots, int slots)
+        public static OrderError Validate(IReadOnlyList<MapNode> nodes, int nodeId, Army army, Army available, int usedSlots, int slots, double now)
         {
-            if (nodeId < 0 || nodeId >= nodes.Count || nodes[nodeId].IsFriendly) return OrderError.InvalidTarget;
-            return ValidateArmy(army, available, usedSlots, slots);
+            if (nodeId < 0 || nodeId >= nodes.Count) return OrderError.InvalidTarget;
+            var error = ValidateTarget(nodes[nodeId], now);
+            return error != OrderError.None ? error : ValidateArmy(army, available, usedSlots, slots);
+        }
+
+        /// <summary>An army reinforces the base of an ally and attacks everything that is not friendly.</summary>
+        public static OrderError ValidateTarget(MapNode node, double now) => node.IsAllyBase ? OrderError.None : ValidateAttack(node, now);
+
+        public static OrderError ValidateAttack(MapNode node, double now)
+        {
+            if (node.IsFriendly) return OrderError.InvalidTarget;
+            return node.IsShielded(now) ? OrderError.Shielded : OrderError.None;
+        }
+
+        public static OrderError ValidateRecall(IReadOnlyList<March> marches, long key)
+        {
+            var march = Find(marches, key);
+            return march != null && march.CanBeRecalled ? OrderError.None : OrderError.CannotRecall;
+        }
+
+        public static March Find(IReadOnlyList<March> marches, long key)
+        {
+            for (var i = 0; i < marches.Count; i++)
+            {
+                if (marches[i].Key == key) return marches[i];
+            }
+            return null;
         }
 
         public static OrderError ValidateArmy(Army army, Army available, int usedSlots, int slots)
@@ -16,6 +41,17 @@ namespace WarTable.Core
             if (!army.IsValid || army.IsEmpty) return OrderError.EmptyArmy;
             if (!available.Covers(army)) return OrderError.NotEnoughTroops;
             return usedSlots >= slots ? OrderError.NoFreeSlot : OrderError.None;
+        }
+
+        /// <summary>The player's troops that guard this base.</summary>
+        public static Army CountGuards(IReadOnlyList<March> marches, int nodeId)
+        {
+            Army guards = default;
+            for (var i = 0; i < marches.Count; i++)
+            {
+                if (marches[i].IsGuarding(nodeId)) guards += marches[i].Army;
+            }
+            return guards;
         }
 
         /// <summary>A rally keeps a slot from the moment the player joins until their troops are home.</summary>
@@ -39,10 +75,11 @@ namespace WarTable.Core
             (target.Kind == NodeKind.Stronghold || Combat.Predict(available, target.Garrison) < Forecast.Favourable);
 
         public static OrderError ValidateStart(IReadOnlyList<MapNode> nodes, int nodeId, int gatherSeconds, Army army, Army available,
-            IReadOnlyList<Rally> rallies, int usedSlots, int slots)
+            IReadOnlyList<Rally> rallies, int usedSlots, int slots, double now)
         {
             if (Array.IndexOf(GatherSeconds, gatherSeconds) < 0 || FindActive(rallies, nodeId) != null) return OrderError.InvalidTarget;
-            return DispatchRules.Validate(nodes, nodeId, army, available, usedSlots, slots);
+            var error = DispatchRules.Validate(nodes, nodeId, army, available, usedSlots, slots, now);
+            return error == OrderError.None ? DispatchRules.ValidateAttack(nodes[nodeId], now) : error;
         }
 
         public static OrderError ValidateJoin(Rally rally, Army army, Army available, int usedSlots, int slots) =>

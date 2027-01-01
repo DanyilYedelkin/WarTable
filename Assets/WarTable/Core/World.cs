@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 
 namespace WarTable.Core
 {
@@ -10,7 +9,9 @@ namespace WarTable.Core
         Quarry = 2,
         GoldMine = 3,
         Camp = 4,
-        Stronghold = 5
+        Stronghold = 5,
+        /// <summary>Where a player lives. Can be raided, but never changes its owner.</summary>
+        Base = 6
     }
 
     public enum NodeOwner
@@ -30,8 +31,12 @@ namespace WarTable.Core
         public readonly int Level;
         public readonly Army Garrison;
         public readonly ResourceBundle Loot;
+        /// <summary>Null unless it is a base.</summary>
+        public readonly Resident Resident;
+        public readonly double ShieldedUntil;
 
-        public MapNode(int id, NodeKind kind, NodeOwner owner, Float2 position, int level, Army garrison, ResourceBundle loot)
+        public MapNode(int id, NodeKind kind, NodeOwner owner, Float2 position, int level, Army garrison, ResourceBundle loot,
+            Resident resident = null, double shieldedUntil = 0)
         {
             Id = id;
             Kind = kind;
@@ -40,12 +45,23 @@ namespace WarTable.Core
             Level = level;
             Garrison = garrison;
             Loot = loot;
+            Resident = resident;
+            ShieldedUntil = shieldedUntil;
         }
 
         public bool IsFriendly => Owner == NodeOwner.Player || Owner == NodeOwner.Ally;
+        public bool IsAllyBase => Kind == NodeKind.Base && Owner == NodeOwner.Ally;
+        public bool IsRivalBase => Kind == NodeKind.Base && Owner == NodeOwner.Enemy;
+
+        public bool IsShielded(double now) => now < ShieldedUntil;
+
+        public bool WasAttackedSince(MapNode before) =>
+            Owner != before.Owner || ShieldedUntil > before.ShieldedUntil || Garrison.Total < before.Garrison.Total;
 
         public MapNode With(NodeOwner owner, Army garrison, ResourceBundle loot) =>
-            new MapNode(Id, Kind, owner, Position, Level, garrison, loot);
+            new MapNode(Id, Kind, owner, Position, Level, garrison, loot, Resident, ShieldedUntil);
+
+        public MapNode Shield(double until) => new MapNode(Id, Kind, Owner, Position, Level, Garrison, Loot, Resident, until);
     }
 
     public sealed class WorldData
@@ -65,6 +81,10 @@ namespace WarTable.Core
     public static class TerrainField
     {
         public const float SeaLevel = 0.36f;
+
+        private const float Beach = 0.02f;
+
+        public static bool IsLand(Float2 point, int seed) => Height(point.X, point.Y, seed) >= SeaLevel + Beach;
 
         public static float Height(float x, float y, int seed)
         {
@@ -100,115 +120,6 @@ namespace WarTable.Core
                 var h = (uint)(x * 374761393 + y * 668265263 + seed * 1274126177);
                 h = (h ^ (h >> 13)) * 1274126177;
                 return ((h ^ (h >> 16)) & 0xFFFFFF) / (float)0xFFFFFF;
-            }
-        }
-    }
-
-    public static class WorldGenerator
-    {
-        public const float DefaultSize = 128f;
-        public const int DefaultSeed = 7;
-        public const int DefaultNodeCount = 520;
-        public const int LargeNodeCount = 5000;
-
-        private const float MaxSpacing = 2.6f;
-
-        public static WorldData Generate(int seed = DefaultSeed, int nodeCount = DefaultNodeCount, float size = DefaultSize)
-        {
-            var random = new Random(seed);
-            var home = new Float2(size / 2, size / 2);
-            var nodes = new List<MapNode>(nodeCount)
-            {
-                new MapNode(0, NodeKind.Stronghold, NodeOwner.Player, home, 9, default, default)
-            };
-
-            var spacing = Math.Min(MaxSpacing, 0.6f * size / (float)Math.Sqrt(nodeCount));
-            var taken = new SpacingGrid(size, spacing);
-            taken.TryAdd(home);
-
-            // limited attempts, a crowded map just gets fewer nodes
-            for (var attempt = 0; attempt < nodeCount * 30 && nodes.Count < nodeCount; attempt++)
-            {
-                var position = new Float2(
-                    3 + (float)random.NextDouble() * (size - 6),
-                    3 + (float)random.NextDouble() * (size - 6));
-                if (TerrainField.Height(position.X, position.Y, seed) < TerrainField.SeaLevel + 0.02f) continue;
-                if (!taken.TryAdd(position)) continue;
-                nodes.Add(CreateNode(nodes.Count, position, Float2.Distance(position, home) / (size / 2), random));
-            }
-
-            return new WorldData(size, 0, nodes.ToArray());
-        }
-
-        /// <summary>Keeps points apart. Compares a new point only with the ones in the cells around it.</summary>
-        private sealed class SpacingGrid
-        {
-            private readonly float _spacing;
-            private readonly List<Float2>[,] _cells;
-
-            public SpacingGrid(float size, float spacing)
-            {
-                _spacing = spacing;
-                var side = (int)(size / spacing) + 1;
-                _cells = new List<Float2>[side, side];
-            }
-
-            public bool TryAdd(Float2 point)
-            {
-                var cellX = (int)(point.X / _spacing);
-                var cellY = (int)(point.Y / _spacing);
-                for (var x = Math.Max(0, cellX - 1); x <= Math.Min(_cells.GetLength(0) - 1, cellX + 1); x++)
-                {
-                    for (var y = Math.Max(0, cellY - 1); y <= Math.Min(_cells.GetLength(1) - 1, cellY + 1); y++)
-                    {
-                        if (_cells[x, y] == null) continue;
-                        foreach (var other in _cells[x, y])
-                        {
-                            if (Float2.Distance(other, point) < _spacing) return false;
-                        }
-                    }
-                }
-                (_cells[cellX, cellY] ??= new List<Float2>()).Add(point);
-                return true;
-            }
-        }
-
-        private static MapNode CreateNode(int id, Float2 position, float remoteness, Random random)
-        {
-            var roll = random.Next(100);
-            var kind = roll < 22 ? NodeKind.Farm
-                : roll < 42 ? NodeKind.LumberMill
-                : roll < 60 ? NodeKind.Quarry
-                : roll < 70 ? NodeKind.GoldMine
-                : roll < 94 ? NodeKind.Camp
-                : NodeKind.Stronghold;
-
-            var level = Math.Clamp(1 + (int)(remoteness * 8) + random.Next(-1, 2), 1, 10);
-            var strength = 14 * level * level + 30 * level;
-            if (kind == NodeKind.Stronghold) strength *= 2;
-            else if (kind != NodeKind.Camp) strength = strength * 2 / 3;
-
-            var garrison = new Army(
-                strength * random.Next(25, 45) / 100,
-                strength * random.Next(20, 40) / 100,
-                strength * random.Next(10, 30) / 100,
-                kind == NodeKind.Stronghold ? strength / 10 : 0);
-
-            var owner = kind == NodeKind.Stronghold || kind == NodeKind.Camp ? NodeOwner.Enemy : NodeOwner.Neutral;
-            return new MapNode(id, kind, owner, position, level, garrison, CreateLoot(kind, level));
-        }
-
-        private static ResourceBundle CreateLoot(NodeKind kind, int level)
-        {
-            var amount = 900 * level;
-            switch (kind)
-            {
-                case NodeKind.Farm: return new ResourceBundle(amount, 0, 0, 0);
-                case NodeKind.LumberMill: return new ResourceBundle(0, amount, 0, 0);
-                case NodeKind.Quarry: return new ResourceBundle(0, 0, amount, 0);
-                case NodeKind.GoldMine: return new ResourceBundle(0, 0, 0, amount / 2);
-                case NodeKind.Camp: return new ResourceBundle(amount / 3, amount / 3, amount / 4, amount / 10);
-                default: return new ResourceBundle(amount, amount, amount, amount / 3);
             }
         }
     }

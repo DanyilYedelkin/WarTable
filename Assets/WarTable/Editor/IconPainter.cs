@@ -62,8 +62,49 @@ namespace WarTable.EditorTools
                 Line(x, y, 0, 0, 0, 0.42f, 0.08f), Line(x, y, 0, 0, 0.28f, -0.14f, 0.08f)),
             ["sack"] = (x, y) => Union(Ellipse(x, y, 0, -0.26f, 0.64f, 0.56f), Box(x, y, 0, 0.34f, 0.24f, 0.07f) - 0.03f,
                 Triangle(x, y, 0, 0.36f, -0.36f, 0.82f, 0.36f, 0.82f)),
+            ["castle"] = (x, y) => Cut(Union(
+                    Box(x, y, 0, -0.34f, 0.5f, 0.42f), Box(x, y, -0.54f, -0.16f, 0.22f, 0.6f), Box(x, y, 0.54f, -0.16f, 0.22f, 0.6f),
+                    Triangle(x, y, -0.54f, 0.92f, -0.86f, 0.4f, -0.22f, 0.4f), Triangle(x, y, 0.54f, 0.92f, 0.22f, 0.4f, 0.86f, 0.4f),
+                    Box(x, y, 0, 0.16f, 0.1f, 0.14f)),
+                Union(Box(x, y, 0, -0.62f, 0.16f, 0.2f), Circle(x, y, 0, -0.42f, 0.16f))),
+            ["crown"] = (x, y) => Union(
+                Polygon(x, y, -0.66f, -0.34f, -0.84f, 0.46f, -0.38f, 0.06f, 0, 0.7f, 0.38f, 0.06f, 0.84f, 0.46f, 0.66f, -0.34f),
+                Box(x, y, 0, -0.56f, 0.66f, 0.1f)),
+            ["pin"] = (x, y) => Cut(Union(Circle(x, y, 0, 0.32f, 0.54f), Triangle(x, y, 0, -0.92f, -0.47f, 0.06f, 0.47f, 0.06f)),
+                Circle(x, y, 0, 0.32f, 0.22f)),
+            ["recall"] = (x, y) => Union(Line(x, y, -0.4f, 0.4f, 0.3f, 0.4f, 0.11f), Line(x, y, -0.4f, -0.4f, 0.3f, -0.4f, 0.11f),
+                Arc(x, y, 0.3f, 0, 0.4f, 0.11f, 1.57f), Triangle(x, y, -0.9f, 0.4f, -0.36f, 0.78f, -0.36f, 0.02f)),
+            ["alert"] = (x, y) => Cut(Triangle(x, y, 0, 0.86f, -0.94f, -0.74f, 0.94f, -0.74f),
+                Union(Line(x, y, 0, 0.32f, 0, -0.16f, 0.09f), Circle(x, y, 0, -0.48f, 0.1f))),
+            ["chat"] = (x, y) => Cut(Union(Box(x, y, 0, 0.14f, 0.74f, 0.46f) - 0.08f, Triangle(x, y, -0.5f, -0.9f, -0.56f, -0.2f, 0.06f, -0.3f)),
+                Union(Circle(x, y, -0.4f, 0.14f, 0.11f), Circle(x, y, 0, 0.14f, 0.11f), Circle(x, y, 0.4f, 0.14f, 0.11f))),
+            ["pointer"] = (x, y) => Triangle(x, y, 0.8f, 0, -0.5f, 0.8f, -0.5f, -0.8f),
+            ["info"] = (x, y) => Union(Circle(x, y, 0, 0.6f, 0.17f), Box(x, y, 0, -0.24f, 0.13f, 0.5f) - 0.02f),
+            ["tower"] = (x, y) => Union(Box(x, y, 0, -0.78f, 0.56f, 0.16f), Polygon(x, y, -0.42f, -0.7f, -0.3f, 0.4f, 0.3f, 0.4f, 0.42f, -0.7f),
+                Box(x, y, 0, 0.46f, 0.46f, 0.12f), Box(x, y, -0.35f, 0.72f, 0.11f, 0.18f), Box(x, y, 0, 0.72f, 0.11f, 0.18f), Box(x, y, 0.35f, 0.72f, 0.11f, 0.18f)),
+            ["fort"] = (x, y) => Union(Box(x, y, 0, -0.78f, 0.9f, 0.16f), Box(x, y, 0, -0.3f, 0.5f, 0.5f),
+                Box(x, y, -0.62f, -0.1f, 0.22f, 0.62f), Box(x, y, 0.62f, -0.1f, 0.22f, 0.62f),
+                Triangle(x, y, -0.62f, 0.94f, -0.94f, 0.46f, -0.3f, 0.46f), Triangle(x, y, 0.62f, 0.94f, 0.3f, 0.46f, 0.94f, 0.46f)),
+            ["figure"] = (x, y) => Union(Ellipse(x, y, 0, -0.8f, 0.56f, 0.16f), Polygon(x, y, -0.4f, -0.74f, -0.14f, 0.16f, 0.14f, 0.16f, 0.4f, -0.74f),
+                Ellipse(x, y, 0, 0.14f, 0.34f, 0.1f), Circle(x, y, 0, 0.52f, 0.34f)),
+            ["cloth"] = (x, y) => Polygon(x, y, -0.8f, 0.94f, 0.8f, 0.94f, 0.8f, -0.92f, 0, -0.5f, -0.8f, -0.92f),
+            ["wax"] = (x, y) => (float)(Circle(x, y, 0, 0, 0.84f) + 0.055f * Math.Sin(Math.Atan2(y, x) * 7 + 0.6f) + 0.03f * Math.Sin(Math.Atan2(y, x) * 3)),
+            ["octagon"] = (x, y) => Octagon(x, y, 0.92f),
+            ["octagonline"] = (x, y) => Math.Abs(Octagon(x, y, 0.87f)) - 0.05f,
+            ["spikes"] = (x, y) => Spikes(x, y, 0.7f),
+            ["spikesline"] = (x, y) => Math.Abs(Spikes(x, y, 0.65f)) - 0.05f,
+            ["sun"] = (x, y) => Union(Math.Max(Circle(x, y, 0, -0.34f, 0.46f), -0.34f - y), Line(x, y, -0.84f, -0.56f, 0.84f, -0.56f, 0.09f),
+                Line(x, y, 0, 0.36f, 0, 0.78f, 0.09f), Line(x, y, -0.5f, 0.16f, -0.78f, 0.44f, 0.09f), Line(x, y, 0.5f, 0.16f, 0.78f, 0.44f, 0.09f)),
+            ["wave"] = (x, y) => Union(Wave(x, y, 0.5f), Wave(x, y, 0), Wave(x, y, -0.5f)),
+            ["flame"] = (x, y) => Cut(Union(Circle(x, y, 0, -0.34f, 0.52f), Triangle(x, y, 0.1f, 0.94f, -0.47f, -0.1f, 0.47f, -0.1f)),
+                Union(Circle(x, y, 0, -0.5f, 0.2f), Triangle(x, y, 0, 0.06f, -0.17f, -0.4f, 0.17f, -0.4f))),
+            ["fangs"] = (x, y) => Union(Line(x, y, -0.76f, 0.66f, 0.76f, 0.66f, 0.13f),
+                Triangle(x, y, -0.42f, -0.86f, -0.78f, 0.6f, -0.1f, 0.6f), Triangle(x, y, 0.42f, -0.86f, 0.1f, 0.6f, 0.78f, 0.6f)),
             ["hex"] = (x, y) => Hexagon(x, y, 0.92f),
             ["hexline"] = (x, y) => Math.Abs(Hexagon(x, y, 0.88f)) - 0.05f,
+            ["shield"] = (x, y) => Shield(x, y, 1),
+            ["shieldline"] = (x, y) => Math.Abs(Shield(x, y, 0.94f)) - 0.05f,
+            ["ring"] = (x, y) => Math.Abs(Circle(x, y, 0, 0, 0.86f)) - 0.07f,
             ["disc"] = (x, y) => Circle(x, y, 0, 0, 0.94f),
             ["selection"] = Selection,
             ["reticle"] = (x, y) => Union(Math.Abs(Circle(x, y, 0, 0, 0.6f)) - 0.04f, Circle(x, y, 0, 0, 0.07f),
@@ -100,6 +141,36 @@ namespace WarTable.EditorTools
                 var distance = Math.Max(Math.Max(x, y) - half, (x + y - (size - cut)) * 0.7071f) + 0.5f;
                 if (line > 0) distance = Math.Max(distance, -(distance + line));
                 result[py * size + px] = Coverage(distance);
+            }
+            return result;
+        }
+
+        /// <summary>A blurred panel. The blur starts at the edge of the sprite.</summary>
+        public static float[] DrawShadow(int size, float cut, float blur)
+        {
+            var result = new float[size * size];
+            var half = size / 2f;
+            for (var py = 0; py < size; py++)
+            for (var px = 0; px < size; px++)
+            {
+                var x = Math.Abs(px + 0.5f - half);
+                var y = Math.Abs(py + 0.5f - half);
+                var inside = -Math.Max(Math.Max(x, y) - half, (x + y - (size - cut)) * 0.7071f);
+                var t = Math.Max(0, Math.Min(1, inside / blur));
+                result[py * size + px] = t * t * (3 - 2 * t);
+            }
+            return result;
+        }
+
+        /// <summary>A disc that fades out towards the edge.</summary>
+        public static float[] DrawGlow(int size)
+        {
+            var result = new float[size * size];
+            for (var py = 0; py < size; py++)
+            for (var px = 0; px < size; px++)
+            {
+                var t = Math.Max(0, -Circle((px + 0.5f) / size * 2 - 1, (py + 0.5f) / size * 2 - 1, 0, 0, 1));
+                result[py * size + px] = t * t * (3 - 2 * t);
             }
             return result;
         }
@@ -174,6 +245,19 @@ namespace WarTable.EditorTools
             var ey = r * (float)Math.Sin(halfAngle);
             return Circle(x, Math.Abs(y - cy), ex, ey, width);
         }
+
+        private static float Shield(float x, float y, float scale) => Polygon(x / scale, y / scale,
+            -0.8f, 0.82f, 0, 0.94f, 0.8f, 0.82f, 0.8f, -0.2f, 0, -0.94f, -0.8f, -0.2f) * scale;
+
+        private static float Octagon(float x, float y, float r) =>
+            Math.Max(Math.Max(Math.Abs(x), Math.Abs(y)), (Math.Abs(x) + Math.Abs(y)) * 0.7071f) - r;
+
+        /// <summary>Two squares, one of them turned.</summary>
+        private static float Spikes(float x, float y, float r) =>
+            Math.Min(Math.Max(Math.Abs(x), Math.Abs(y)), (Math.Abs(x) + Math.Abs(y)) * 0.7071f) - r;
+
+        private static float Wave(float x, float y, float height) =>
+            Math.Max((Math.Abs(y - height - 0.16f * (float)Math.Sin(x * 6)) - 0.12f) * 0.75f, Math.Abs(x) - 0.86f);
 
         private static float Hexagon(float x, float y, float r) // pointy top
         {

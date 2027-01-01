@@ -1,6 +1,8 @@
 # War Table
 
-UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a target on the map, send an army, read the battle report, and chat and rally with an alliance. The server is simulated in the same process, and its network can be broken from inside the game.
+UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You hold your base and pull an arrow to a target to send an army, read the battle report, raid rival players, and chat, rally and defend bases with an alliance. The server is simulated in the same process, and its network can be broken from inside the game.
+
+![Pulling an arrow to a camp, zooming out to the strategic view and ordering a raid there](Docs/order.gif)
 
 ## Running
 
@@ -12,12 +14,13 @@ UI demo for a mobile 4X strategy game, made with Unity 6 and uGUI. You pick a ta
 |---|---|---|---|
 | Move the map | drag | right stick | |
 | Zoom | pinch, wheel | triggers | |
-| Select on the map | tap | X | |
+| Send an army | hold your base, pull to the target, release | Y, aim with the right stick, X | |
+| Menu of a place | tap | X | |
 | Move the focus | | left stick, D-pad | arrows |
 | Scroll alliance lists | drag, wheel | right stick | Page Up / Page Down |
 | Back | | B | Esc |
 
-The button with the signal icon opens Net Lab, where you can disconnect, add latency or drop packets. Try sending an army or a chat message with 60% loss, or going offline while an army is on its way. Net Lab also has a performance panel and a switch that raises the map from 520 to 5,000 points.
+The Network button opens Net Lab, where you can disconnect, add latency or drop packets. Try sending an army or a chat message with 60% loss, or going offline while an army is on its way. Net Lab also has a performance panel and a switch that raises the map from 520 to 5,000 points.
 
 ## Code
 
@@ -25,6 +28,16 @@ The button with the signal icon opens Net Lab, where you can disconnect, add lat
 - `UI`: views are MonoBehaviours that only display data, presenters are plain classes. `AppRoot` creates them and has the main `Update`.
 - `Editor`: generates the art, prefabs and scene, and validates the prefabs.
 - `Tests`: EditMode tests.
+
+### Orders
+
+An arrow starts only if the finger rests on the base for 0.18 s. If it moves earlier, the map is dragged as usual. The arrow snaps to the nearest target and shows the travel time and the forecast for the recommended army. After release there is one confirmation, where the troops can still be changed. Releasing on an empty place cancels the order.
+
+Finding the target (`OrderAim`) and choosing the army (`OrderPlan`) are in `Core` and covered by tests. The menu around a place uses the same plan.
+
+### Strategic view
+
+When the map is zoomed out far enough, it turns into a paper map with a wooden tower for every base and stronghold. The change depends only on the zoom, so it can be stopped halfway. `Table.shader` blends the two looks of the terrain and paints the lands from a 256x256 texture, which is updated when a place changes hands. All towers are one mesh.
 
 ### Network
 
@@ -44,6 +57,16 @@ A rally is a joint attack. Open a stronghold, press Rally, choose troops and a g
 
 Starting, joining, leaving and cancelling are requests like any other, with the same keys, retries and snapshots. The client allows one unanswered request per rally, because with packet loss a "leave" could otherwise arrive before the "join" it cancels.
 
+### Other players
+
+Members of the alliance live around the player, three rival clans live further out. The names on the map, in the ranking and in the chat come from the same roster, and a member with a base can be found on the map from both lists.
+
+- An army sent to an ally stays there, defends the base and can be recalled at any moment, also on the way.
+- A raid takes up to 60% of the stock, limited by what the survivors can carry. The base stays with its owner and gets a shield for three minutes. An army that arrives during the shield turns back.
+- Rivals attack an ally from time to time. There are at least 45 seconds to send help.
+
+These rules are in `Core`, and recalling is a request like the others. Armies of other players are part of the state that the server sends, so a snapshot restores them as well.
+
 ### Prefabs
 
 Prefabs are built from code, and references are assigned directly to `internal` fields, so renaming a field breaks compilation instead of the prefab. The downside is that manual changes in `Assets/WarTable/Generated` are overwritten by the next build. In a team with UI artists it would make more sense to author the prefabs by hand and keep only the validator.
@@ -52,25 +75,31 @@ Prefabs are built from code, and references are assigned directly to `internal` 
 
 ## Performance
 
-Measured on a PC, not on a phone: Ryzen 7 5800H, RTX 3070 Laptop, 2400x1080, Unity 6000.7.1f1, Windows IL2CPP development build, no frame limit. Each number is the median of three runs with 1,500 frames per scenario. The last column is the map with 5,000 points.
+Measured on a PC, not on a phone: Ryzen 7 5800H, RTX 3070 Laptop, 2400x1080, Unity 6000.7.1f1, Windows IL2CPP development build, no frame limit. Each number is the median of at least three runs with 1,500 frames per scenario. The last column is the map with 5,000 points.
 
 | | Before | After | 5,000 points |
 |---|---|---|---|
-| Texture memory, MB | 106 | 7 | 7 |
-| Total memory after loading, MB | 400 | 302 | 307 |
-| GPU, map at rest, ms | 0.18 | 0.10 | 0.26 |
-| CPU, moving the map, median / worst, ms | 0.71 / 2.7 | 0.73 / 2.9 | 1.76 / 3.7 |
-| CPU, zooming, median / worst, ms | 0.53 / 10.9 | 0.52 / 6.1 | 1.20 / 13.6 |
-| CPU, zooming, 99th percentile, ms | 1.9 | 2.2 | 8.9 |
-| CPU, rally and chat messages arriving, worst, ms | 8.3 | 3.1 | 4.4 |
-| CPU, first opening of the chat, ms | 3.7 | 6.7 | 5.6 |
+| Texture memory, MB | 106 | 10 | 10 |
+| Total memory after loading, MB | 400 | 310 | 316 |
+| GPU, map at rest, ms | 0.18 | 0.15 | 0.25 |
+| CPU, moving the map, median / worst, ms | 0.71 / 2.7 | 0.84 / 2.9 | 1.36 / 3.7 |
+| CPU, zooming, median / worst, ms | 0.53 / 10.9 | 0.71 / 5.4 | 1.16 / 11.0 |
+| CPU, zooming, 99th percentile, ms | 1.9 | 2.1 | 7.3 |
+| CPU, rally and chat messages arriving, worst, ms | 8.3 | 3.6 | 4.3 |
+| CPU, first opening of the chat, ms | 3.7 | 5.4 | 5.7 |
+| CPU, pulling an arrow, median / worst, ms | | 0.43 / 3.2 | 0.75 / 4.6 |
+| CPU, moving the strategic view, median / worst, ms | | 0.67 / 3.4 | 0.79 / 3.7 |
+| CPU, zooming in and out of it, median / worst, ms | | 1.16 / 8.0 | 1.66 / 12.7 |
 
 - The camera only clears the screen, but it had an HDR buffer with MSAA. Turning both off freed about 100 MB.
 - Zooming out used to create all missing markers in one frame. Now it creates up to six per frame, so the worst frame is shorter, but a few more frames do some work.
 - A closed chat no longer fills its rows for every message. In exchange the first opening takes longer.
-- After two seconds without input or movement the game renders every second frame. Input is still read 60 times per second.
+- After two seconds without input or movement the game renders every second frame. Input is still read 60 times per second. The player's armies and attacks on allies count as movement, armies that gather resources don't.
+- The arrows on a route are moved by a shader, so the mesh is rebuilt only when the marches or the zoom change.
+- "Before" had no other players, mini-map or strategic view. The new HUD needs 12 to 16 more SetPass calls at rest.
+- The map is a separate canvas and so are the armies on it, so a marching army doesn't rebuild the markers.
 
-Moving the map and scrolling the lists didn't get faster. They already ran without allocations in at least 95% of frames, and two tests now check that moving the markers and recycling the rows of the ranking don't start to allocate.
+Moving the map and scrolling the lists didn't get faster. They already ran without allocations in at least 95% of frames, and tests now check that moving the markers, pulling an arrow, recycling the rows of the ranking and a waiting server don't start to allocate.
 
 ## Tests
 
@@ -85,6 +114,8 @@ dotnet test Tools/CoreTests
 ## Limitations
 
 - March timers assume that the client and the server share a clock.
-- Members send troops to a rally instantly, and their bases aren't on the map.
+- Members send troops to a rally instantly, without a march on the map.
+- Nobody attacks the player's own base.
+- The arrow, the menu and the strategic view have only been tested with simulated mouse input, not on a phone or with a gamepad.
 - The ranking is generated from a seed and doesn't change while playing.
 - No sound, saved progress or second language.

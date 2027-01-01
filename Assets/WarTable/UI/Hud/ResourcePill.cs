@@ -13,20 +13,25 @@ namespace WarTable.UI
         private int _shown = -1;
         private int _target = -1;
 
-        public void Set(int amount)
+        // zero is the state before the first snapshot
+        public bool WillGrow(int amount) => _target > 0 && amount > _target;
+
+        /// <param name="delay">Time until the loot icons arrive.</param>
+        public void Set(int amount, float delay = 0)
         {
             if (_target == amount) return;
             var isFirst = _target < 0;
-            var grows = amount > _target;
+            if (WillGrow(amount) && delay <= 0) Bump();
             _target = amount;
             if (isFirst)
             {
                 SetTweenValue(amount);
                 return;
             }
-            UiTween.Value(this, _shown, amount, 0.7f);
-            if (grows) UiTween.Scale(_icon, 1.35f, 1f, 0.4f);
+            UiTween.Value(this, _shown, amount, 0.7f, delay);
         }
+
+        public void Bump() => UiTween.Scale(_icon, 1.35f, 1f, 0.4f);
 
         public void SetTweenValue(float value)
         {

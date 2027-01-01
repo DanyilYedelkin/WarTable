@@ -13,6 +13,9 @@ namespace WarTable.EditorTools
             Rgb(0xC9BE93), Rgb(0xA9B27F), Rgb(0x95A572), Rgb(0x87996B), Rgb(0x9A9A70), Rgb(0xAE9F7B), Rgb(0xBDAC8C), Rgb(0xCFC3AA), Rgb(0xE4DDCD)
         };
 
+        private static readonly float[] Forest = Rgb(0x6C8659);
+        private static readonly float[] Sand = Rgb(0xE8DDB2);
+
         /// <summary>RGB, bottom row first.</summary>
         public static byte[] Paint(int size, float worldSize, int seed)
         {
@@ -44,11 +47,22 @@ namespace WarTable.EditorTools
                 var line = Math.Max(0, 1 - toLine / 1.4f) * (isLand ? 0.2f : 0.1f);
                 var light = isLand ? 1 + Math.Clamp((dx - dy) * 34f * size / 2048f, -0.16f, 0.14f) : 1f;
 
+                var forest = isLand && level > 0.7f && level < 6 ? ForestAt(x * scale, y * scale, seed) : 0;
+                var shore = isLand ? Math.Max(0, 1 - level / 0.35f) : 0;
+
                 for (var c = 0; c < 3; c++)
-                    pixels[(y * size + x) * 3 + c] = (byte)(Math.Clamp(palette[band][c] * light * (1 - line), 0, 1) * 255);
+                {
+                    var color = Mix(Mix(palette[band][c], Forest[c], forest), Sand[c], shore);
+                    pixels[(y * size + x) * 3 + c] = (byte)(Math.Clamp(color * light * (1 - line), 0, 1) * 255);
+                }
             }
             return pixels;
         }
+
+        private static float ForestAt(float x, float y, int seed) =>
+            Math.Clamp((TerrainField.Height(x * 4, y * 4, seed + 900) - 0.53f) * 9, 0, 0.6f);
+
+        private static float Mix(float from, float to, float t) => from + (to - from) * t;
 
         private static float[] Rgb(int hex) => new[] { (hex >> 16) / 255f, (hex >> 8 & 0xFF) / 255f, (hex & 0xFF) / 255f };
     }

@@ -6,13 +6,10 @@ namespace WarTable.Core
     /// <summary>Plays the other members: they join rallies and start their own.</summary>
     internal sealed class RallyScript
     {
-        private const int Candidates = 60;
         private const int NearbyTargets = 8;
         private const int MemberGatherSeconds = 45;
-        private const float BaseDistance = 8f;
 
-        private readonly AllianceRoster _roster;
-        private readonly float _worldSize;
+        private readonly MapNode[] _allies;
         private readonly double _interval;
         private readonly Random _random;
         private readonly List<(double DueAt, long RallyId, RallyMember Member)> _arrivals =
@@ -21,10 +18,9 @@ namespace WarTable.Core
         private long _lastId;
 
         /// <param name="interval">Seconds between rallies started by members. 0 turns them off.</param>
-        public RallyScript(AllianceRoster roster, float worldSize, double interval, int seed)
+        public RallyScript(MapNode[] allies, double interval, int seed)
         {
-            _roster = roster;
-            _worldSize = worldSize;
+            _allies = allies;
             _interval = interval;
             _random = new Random(seed);
         }
@@ -34,7 +30,7 @@ namespace WarTable.Core
             var taken = new HashSet<int> { AllianceRoster.PlayerId, rally.LeaderId };
             for (var at = rally.StartedAt + 3 + _random.NextDouble() * 4; at < rally.DepartAt - 1; at += 8 + _random.NextDouble() * 6)
             {
-                var memberId = PickMember();
+                var memberId = PickAlly().Resident.PlayerId;
                 if (taken.Add(memberId)) _arrivals.Add((at, rally.Id, new RallyMember(memberId, Troops(garrison, _random.Next(12, 26)))));
             }
         }
@@ -68,8 +64,9 @@ namespace WarTable.Core
             var target = PickTarget(nodes, home, rallies);
             if (target == null) return null;
 
-            var leader = new RallyMember(PickMember(), Troops(target.Garrison, 45));
-            return new Rally(--_lastId, leader.MemberId, target.Id, PickBase(target.Position), now, now + MemberGatherSeconds,
+            var homeBase = PickAlly();
+            var leader = new RallyMember(homeBase.Resident.PlayerId, Troops(target.Garrison, 45));
+            return new Rally(--_lastId, leader.MemberId, target.Id, homeBase.Position, now, now + MemberGatherSeconds,
                 RallyState.Gathering, new[] { leader });
         }
 
@@ -78,26 +75,14 @@ namespace WarTable.Core
             var targets = new List<MapNode>();
             foreach (var node in nodes)
             {
-                if (node.Owner == NodeOwner.Enemy && RallyRules.FindActive(rallies, node.Id) == null) targets.Add(node);
+                if (node.Owner == NodeOwner.Enemy && !node.IsRivalBase && RallyRules.FindActive(rallies, node.Id) == null) targets.Add(node);
             }
             if (targets.Count == 0) return null;
             targets.Sort((a, b) => Float2.Distance(a.Position, home).CompareTo(Float2.Distance(b.Position, home)));
             return targets[_random.Next(Math.Min(NearbyTargets, targets.Count))];
         }
 
-        private int PickMember()
-        {
-            var index = _random.Next(Math.Min(Candidates, _roster.Count));
-            if (_roster[index].Id == AllianceRoster.PlayerId) index = (index + 1) % _roster.Count;
-            return _roster[index].Id;
-        }
-
-        private Float2 PickBase(Float2 target)
-        {
-            var angle = _random.NextDouble() * Math.PI * 2;
-            var position = target + new Float2((float)Math.Cos(angle), (float)Math.Sin(angle)) * BaseDistance;
-            return new Float2(Math.Clamp(position.X, 3, _worldSize - 3), Math.Clamp(position.Y, 3, _worldSize - 3));
-        }
+        private MapNode PickAlly() => _allies[_random.Next(_allies.Length)];
 
         private static Army Troops(Army garrison, int percent)
         {

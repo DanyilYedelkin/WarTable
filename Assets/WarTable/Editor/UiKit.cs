@@ -19,6 +19,8 @@ namespace WarTable.EditorTools
 
         public UiTheme Theme { get; }
 
+        public Sprite Sprite(string name) => _art.Icon(name);
+
         public static RectTransform Node(Transform parent, string name)
         {
             var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
@@ -41,7 +43,8 @@ namespace WarTable.EditorTools
         {
             var panel = Node(parent, name).Fill();
             Blocker(panel);
-            Image(panel, "Fill", "panel", Theme.Panel).rectTransform.Fill();
+            Image(panel, "Shadow", "shadow", new Color(0, 0, 0, 0.55f)).rectTransform.Fill(-30, -42, -30, -18);
+            Image(panel, "Fill", "window", Theme.Panel).rectTransform.Fill();
             Image(panel, "Outline", "panelline", Theme.Outline).rectTransform.Fill();
             return panel;
         }
@@ -76,14 +79,14 @@ namespace WarTable.EditorTools
 
         public Button IconButton(Transform parent, string name, string icon, float iconSize = 60)
         {
-            var button = Button(parent, name, Theme.PanelRaised);
+            var button = Button(parent, name, Theme.Button);
             Image(button.transform, "Icon", icon, Theme.Text).rectTransform.Center(iconSize, iconSize);
             return button;
         }
 
         public Button TextButton(Transform parent, string name, string key, bool primary = false)
         {
-            var button = Button(parent, name, primary ? Theme.Accent : Theme.PanelRaised);
+            var button = Button(parent, name, primary ? Theme.Accent : Theme.Button);
             var color = primary ? Theme.TextOnAccent : Theme.Text;
             Label(button.transform, key, primary ? 42 : 34, color, TextAlignmentOptions.Center, true).rectTransform.Fill(16, 0, 16, 0);
             return button;
@@ -91,7 +94,7 @@ namespace WarTable.EditorTools
 
         public Button Button(Transform parent, string name, Color color)
         {
-            var background = Image(parent, name, "panel", color);
+            var background = Image(parent, name, "button", color);
             background.raycastTarget = true;
             var button = background.gameObject.AddComponent<Button>();
             button.targetGraphic = background;
@@ -143,14 +146,25 @@ namespace WarTable.EditorTools
 
         public Toggle Toggle(Transform parent, string name)
         {
-            var box = Image(parent, name, "panel", Theme.Track);
-            box.raycastTarget = true;
-            var mark = Image(box.transform, "Mark", "panel", Theme.Enemy);
-            mark.rectTransform.Fill(14, 14, 14, 14);
-            var toggle = box.gameObject.AddComponent<Toggle>();
-            toggle.targetGraphic = box;
-            toggle.graphic = mark;
+            const float width = 108, height = 56, knobSize = 52;
+            var root = Node(parent, name);
+            Blocker(root);
+            Image(root, "Track", "panel", Theme.Track).rectTransform.Center(width, height);
+            var on = Image(root, "On", "panel", Theme.Player);
+            on.rectTransform.Center(width, height);
+            Image(root, "Outline", "panelline", Theme.Outline).rectTransform.Center(width, height);
+            var knob = Image(root, "Knob", "hex", Theme.Text);
+            knob.rectTransform.Center(knobSize, knobSize);
+
+            var toggle = root.gameObject.AddComponent<Toggle>();
+            toggle.targetGraphic = knob;
+            toggle.colors = Tint(toggle.colors);
+            toggle.graphic = on;
             toggle.isOn = false;
+            var view = root.gameObject.AddComponent<SwitchView>();
+            view._toggle = toggle;
+            view._knob = knob.rectTransform;
+            view._travel = (width - knobSize) / 2;
             return toggle;
         }
 

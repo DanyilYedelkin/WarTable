@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: WarTable.UI::WarTable.UI.UiTheme
   Panel: {r: 0.105882354, g: 0.14509805, b: 0.2, a: 0.96862745}
   PanelRaised: {r: 0.16470589, g: 0.21960784, b: 0.29411766, a: 1}
+  Button: {r: 0.20392157, g: 0.27450982, b: 0.3647059, a: 1}
   Track: {r: 0.0627451, g: 0.09019608, b: 0.12941177, a: 1}
   Outline: {r: 0.2901961, g: 0.3647059, b: 0.4627451, a: 1}
   Scrim: {r: 0.039215688, g: 0.05882353, b: 0.08627451, a: 0.72156864}
@@ -26,6 +27,22 @@ MonoBehaviour:
   Ally: {r: 0.49803922, g: 0.6627451, b: 0.9411765, a: 1}
   Neutral: {r: 0.84705883, g: 0.8, b: 0.68235296, a: 1}
   Warning: {r: 0.9490196, g: 0.60784316, b: 0.29411766, a: 1}
+  Shield: {r: 0.60784316, g: 0.89411765, b: 0.96862745, a: 1}
+  Wood: {r: 0.9490196, g: 0.8392157, b: 0.6509804, a: 1}
+  Wax: {r: 0.7019608, g: 0.16862746, b: 0.16862746, a: 1}
+  RivalColors:
+  - {r: 0.9372549, g: 0.45882353, b: 0.4, a: 1}
+  - {r: 0.9411765, g: 0.6039216, b: 0.30588236, a: 1}
+  - {r: 0.8117647, g: 0.5529412, b: 0.93333334, a: 1}
+  ResourceColors:
+  - {r: 0.65882355, g: 0.8117647, b: 0.38431373, a: 1}
+  - {r: 0.827451, g: 0.6039216, b: 0.4, a: 1}
+  - {r: 0.7058824, g: 0.75686276, b: 0.81960785, a: 1}
+  - {r: 0.9607843, g: 0.77254903, b: 0.25882354, a: 1}
+  Medals:
+  - {r: 0.9607843, g: 0.77254903, b: 0.25882354, a: 1}
+  - {r: 0.7882353, g: 0.827451, b: 0.87058824, a: 1}
+  - {r: 0.827451, g: 0.5803922, b: 0.36078432, a: 1}
   NodeIcons:
   - {fileID: 21300000, guid: f8f75bfa0efff594fbf41b1d92ff316e, type: 3}
   - {fileID: 21300000, guid: be4d0026e01150b4e8dcb2aa182d8f64, type: 3}
@@ -33,6 +50,23 @@ MonoBehaviour:
   - {fileID: 21300000, guid: d6eb637c70790ea408d13b7a96ab949e, type: 3}
   - {fileID: 21300000, guid: dc5eba28525e9a04bb5e5d94b86b6958, type: 3}
   - {fileID: 21300000, guid: 9363e2dae3d0974458b1d795f9a0f2fa, type: 3}
+  - {fileID: 21300000, guid: cbecdc720c609f04a942b08d11c83ab6, type: 3}
+  NodePlates:
+  - {fileID: 21300000, guid: 89a103ba8b08e2d4d8bd91e64f09cbd1, type: 3}
+  - {fileID: 21300000, guid: 89a103ba8b08e2d4d8bd91e64f09cbd1, type: 3}
+  - {fileID: 21300000, guid: 89a103ba8b08e2d4d8bd91e64f09cbd1, type: 3}
+  - {fileID: 21300000, guid: 89a103ba8b08e2d4d8bd91e64f09cbd1, type: 3}
+  - {fileID: 21300000, guid: 30f6c7cb5b3c9914098118f4fc54eb12, type: 3}
+  - {fileID: 21300000, guid: a5cace56d42654141bc2dc90c595eb26, type: 3}
+  - {fileID: 21300000, guid: ed4b237ba2beaea4f9397491054782cd, type: 3}
+  NodeRims:
+  - {fileID: 21300000, guid: 845ef95d5b4528a42b43f5ddb2688984, type: 3}
+  - {fileID: 21300000, guid: 845ef95d5b4528a42b43f5ddb2688984, type: 3}
+  - {fileID: 21300000, guid: 845ef95d5b4528a42b43f5ddb2688984, type: 3}
+  - {fileID: 21300000, guid: 845ef95d5b4528a42b43f5ddb2688984, type: 3}
+  - {fileID: 21300000, guid: 2b7ce7b485252bd4dbe04edc20fbd466, type: 3}
+  - {fileID: 21300000, guid: 3c2d396b98205a24d9634fcb6c724549, type: 3}
+  - {fileID: 21300000, guid: 3f73aad930b70af44b2a9c2fd532a0c1, type: 3}
   TroopIcons:
   - {fileID: 21300000, guid: 1d2c78facb4d9614ba0de0f7edf5c925, type: 3}
   - {fileID: 21300000, guid: 85f93c687879708468c62a4e2e4647bb, type: 3}
@@ -44,7 +78,22 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 4c41d2f20d1c9104a8f5b17a81119a33, type: 3}
   - {fileID: 21300000, guid: d6eb637c70790ea408d13b7a96ab949e, type: 3}
   RallyIcon: {fileID: 21300000, guid: 4886187c9e349c04f948e0e876bc75b4, type: 3}
+  RivalPlate: {fileID: 21300000, guid: 67a6ff66e519e614daa20b7b8a23db89, type: 3}
+  RivalRim: {fileID: 21300000, guid: 44b13a052949af04fb76030c6e4c7250, type: 3}
+  MarchPlate: {fileID: 21300000, guid: 89a103ba8b08e2d4d8bd91e64f09cbd1, type: 3}
+  RivalMarchPlate: {fileID: 21300000, guid: 67a6ff66e519e614daa20b7b8a23db89, type: 3}
+  ClanEmblems:
+  - {fileID: 21300000, guid: 87fb67b24c5ff994f84bd369782c2ce8, type: 3}
+  - {fileID: 21300000, guid: 4840fee9585e9024b8c5ec7b0f845313, type: 3}
+  - {fileID: 21300000, guid: 004d5f9694194414b94928dbd4f29fb1, type: 3}
+  - {fileID: 21300000, guid: aa74eba2595fe2f41bb5f7251a3d4381, type: 3}
+  Tower: {fileID: 21300000, guid: 1ec6e981feddf4a4a8a3c417703a6954, type: 3}
+  Fort: {fileID: 21300000, guid: 1793f34f67277034694eb2f35c2c831b, type: 3}
+  Figure: {fileID: 21300000, guid: 605fcc21348ff0a44aa8be0c8bcb4f29, type: 3}
   ShowDuration: 0.24
   HideDuration: 0.14
   SlideDistance: 90
+  SealDuration: 0.8
+  PieceDuration: 1.1
+  ArrowLag: 0.05
   ReducedMotion: 0

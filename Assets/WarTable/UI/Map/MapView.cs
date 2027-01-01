@@ -12,6 +12,7 @@ namespace WarTable.UI
         private const float MarkerMargin = 90f;
         private const float TapRadius = 74f;
         private const int MaxCreatedPerFrame = 6;
+        private const float NameZoom = 52f;
 
         private static readonly ProfilerMarker RefreshMarker = new ProfilerMarker("WarTable.Map.RefreshMarkers");
         private static readonly ProfilerMarker MarchesMarker = new ProfilerMarker("WarTable.Map.Marches");
@@ -21,12 +22,16 @@ namespace WarTable.UI
         [SerializeField] internal RawImage _terrain;
         [SerializeField] internal RawImage _grid;
         [SerializeField] internal RectTransform _content;
+        [SerializeField] internal TableLayer _table;
         [SerializeField] internal RectTransform _markerRoot;
+        [SerializeField] internal MapEffects _effects;
         [SerializeField] internal RectTransform _tokenRoot;
         [SerializeField] internal RouteGraphic _routes;
         [SerializeField] internal RectTransform _selection;
         [SerializeField] internal CanvasGroup _reticle;
+        [SerializeField] internal OrderOverlay _order;
         [SerializeField] internal MarkerView _markerPrefab;
+        [SerializeField] internal MarkerView _basePrefab;
         [SerializeField] internal MarchTokenView _tokenPrefab;
 
         private readonly MarkerClusterer _clusterer = new MarkerClusterer(MarkerCell);
@@ -37,6 +42,7 @@ namespace WarTable.UI
         private readonly List<int> _pinnedTargets = new List<int>();
 
         private ComponentPool<MarkerView> _markerPool;
+        private ComponentPool<MarkerView> _basePool;
         private ComponentPool<MarchTokenView> _tokenPool;
         private MapViewport _viewport;
         private IReadOnlyList<MapNode> _nodes;
@@ -48,8 +54,16 @@ namespace WarTable.UI
         private bool _hasMissingMarkers;
         private int _stamp;
         private int _selectedId = -1;
+        private double _now;
+        private long _shownSecond;
 
         public MapInputSurface Surface => _input;
+        public OrderOverlay Order => _order;
+        public MapEffects Effects => _effects;
+        public Material MiniMapMaterial => _table.MiniMapMaterial;
+        /// <summary>What can be picked now: markers, or pieces in the strategic view.</summary>
+        public IReadOnlyList<MarkerInfo> Visible => _table.ShowsPieces ? _table.Places : _visible;
+        private bool ShowsNames => _viewport.Zoom >= NameZoom;
 
         public void Bind(MapViewport viewport, IReadOnlyList<MapNode> nodes, float worldSize, int homeId)
         {
@@ -58,17 +72,26 @@ namespace WarTable.UI
             _worldSize = worldSize;
             _homeId = homeId;
             _input.Bind(viewport);
-            _markerPool = new ComponentPool<MarkerView>(_markerPrefab, _markerRoot, 80);
+            _markerPool = new ComponentPool<MarkerView>(_markerPrefab, _markerRoot, 70);
+            _basePool = new ComponentPool<MarkerView>(_basePrefab, _markerRoot, 20);
             _tokenPool = new ComponentPool<MarchTokenView>(_tokenPrefab, _tokenRoot, 3);
+            _effects.Bind();
+            _table.Bind(nodes, worldSize, homeId);
             _clusterer.SetPinned(homeId, true);
             _selection.gameObject.SetActive(false);
             UpdateViewSize();
         }
 
-        public void NodesChanged()
+        public void NodesChanged(bool isCaptured)
         {
             _dataDirty = true;
             _clusterer.Invalidate();
+            if (isCaptured) _table.OwnersChanged();
+        }
+
+        public void PopMarker(int nodeId)
+        {
+            if (_markers.TryGetValue(nodeId, out var marker)) marker.Pop();
         }
 
         public void Select(int nodeId)
@@ -82,7 +105,7 @@ namespace WarTable.UI
             _clusterer.SetPinned(nodeId, true);
             _dataDirty = true;
             PlaceSelection();
-            UiTween.Scale(_selection, _theme.ReducedMotion ? 1f : 1.5f, 1f, 0.25f);
+            UiTween.Scale(_selection, 1.5f, 1f, 0.25f);
         }
 
         public void SetMarches(IReadOnlyList<March> marches)
@@ -91,6 +114,7 @@ namespace WarTable.UI
             var previous = _pinnedTargets.Count;
             for (var i = 0; i < marches.Count; i++)
             {
+                if (marches[i].Owner != NodeOwner.Player && !AttackRules.IsAttack(marches[i], _nodes)) continue;
                 _pinnedTargets.Add(marches[i].TargetId);
                 _clusterer.SetPinned(marches[i].TargetId, true);
             }
@@ -107,15 +131,18 @@ namespace WarTable.UI
                 _tokenPool.Release(_tokens[_tokens.Count - 1]);
                 _tokens.RemoveAt(_tokens.Count - 1);
             }
-            for (var i = 0; i < marches.Count; i++) _tokens[i].Bind(marches[i]);
+            for (var i = 0; i < marches.Count; i++) _tokens[i].Bind(marches[i], AttackRules.IsAttack(marches[i], _nodes));
 
-            _routes.SetRoutes(marches, _viewport.Zoom, _theme);
+            _routes.SetRoutes(marches, _nodes, _viewport.Zoom, _theme);
             _dataDirty = true;
         }
 
         public void Tick(IReadOnlyList<March> marches, double now)
         {
+            _now = now;
             UpdateViewSize();
+            _input.Tick();
+            _table.Tick(_viewport);
             _reticle.alpha = GameInput.IsNavigating ? 1 : 0;
 
             var zoomChanged = _drawnZoom != _viewport.Zoom;
@@ -124,22 +151,28 @@ namespace WarTable.UI
                 using (RefreshMarker.Auto())
                 {
                     MoveCamera();
-                    RefreshMarkers(zoomChanged);
+                    if (_table.Blend < 1) RefreshMarkers(zoomChanged);
                 }
                 if (zoomChanged)
                 {
-                    _routes.SetRoutes(marches, _viewport.Zoom, _theme);
+                    _routes.SetRoutes(marches, _nodes, _viewport.Zoom, _theme);
                     PlaceSelection();
+                    _effects.SetZoom(_viewport.Zoom);
                 }
                 _seenVersion = _viewport.Version;
                 _drawnZoom = _viewport.Zoom;
                 _dataDirty = false;
             }
 
+            if (_shownSecond != (long)now)
+            {
+                _shownSecond = (long)now;
+                foreach (var pair in _markers) pair.Value.Tick(now, ShowsNames);
+            }
+
             using (MarchesMarker.Auto())
             {
-                for (var i = 0; i < _tokens.Count && i < marches.Count; i++)
-                    ((RectTransform)_tokens[i].transform).anchoredPosition = ToContent(marches[i].PositionAt(now));
+                for (var i = 0; i < _tokens.Count && i < marches.Count; i++) PlaceToken(_tokens[i], marches[i].PositionAt(now));
             }
         }
 
@@ -147,13 +180,14 @@ namespace WarTable.UI
         {
             picked = default;
             var best = TapRadius;
-            for (var i = 0; i < _visible.Count; i++)
+            var visible = Visible;
+            for (var i = 0; i < visible.Count; i++)
             {
-                var position = _viewport.WorldToView(_visible[i].Position);
+                var position = _viewport.WorldToView(visible[i].Position);
                 var distance = Vector2.Distance(view, position.ToVector2());
                 if (distance >= best) continue;
                 best = distance;
-                picked = _visible[i];
+                picked = visible[i];
             }
             return best < TapRadius;
         }
@@ -177,7 +211,9 @@ namespace WarTable.UI
 
         private void RefreshMarkers(bool zoomChanged)
         {
+            var clusterings = _clusterer.RebuildCount;
             _clusterer.CollectVisible(_nodes, _viewport, MarkerMargin, _visible);
+            var isRegrouped = zoomChanged && _clusterer.RebuildCount != clusterings;
             _stamp++;
             _hasMissingMarkers = false;
             var created = 0;
@@ -188,19 +224,21 @@ namespace WarTable.UI
                 var isNew = !_markers.TryGetValue(info.Key, out var marker);
                 if (isNew)
                 {
-                    if (_markerPool.IsEmpty && ++created > MaxCreatedPerFrame)
+                    var pool = PoolOf(!info.IsCluster && _nodes[info.NodeId].Kind == NodeKind.Base);
+                    if (pool.IsEmpty && ++created > MaxCreatedPerFrame)
                     {
                         _hasMissingMarkers = true; // the rest appears in the next frames
                         continue;
                     }
-                    marker = _markerPool.Get();
+                    marker = pool.Get();
+                    marker.Place(info.Position, _viewport.Zoom);
+                    marker.Appear(isRegrouped ? FindOrigin(info.Position) : info.Position);
                     _markers.Add(info.Key, marker);
-                    marker.Appear();
                 }
                 marker.LastSeen = _stamp;
                 marker.Bind(_nodes[info.NodeId], info.Count, info.Key == _homeId);
-                if (isNew || zoomChanged || _dataDirty)
-                    ((RectTransform)marker.transform).anchoredPosition = ToContent(info.Position);
+                marker.Tick(_now, ShowsNames);
+                if (zoomChanged || _dataDirty) marker.Place(info.Position, _viewport.Zoom);
             }
 
             foreach (var pair in _markers)
@@ -209,10 +247,40 @@ namespace WarTable.UI
             }
             for (var i = 0; i < _stale.Count; i++)
             {
-                _markerPool.Release(_markers[_stale[i]]);
+                var marker = _markers[_stale[i]];
+                PoolOf(marker.IsBase).Release(marker);
                 _markers.Remove(_stale[i]);
             }
             _stale.Clear();
+        }
+
+        private ComponentPool<MarkerView> PoolOf(bool isBase) => isBase ? _basePool : _markerPool;
+
+        /// <summary>The closest marker of the previous clustering, or the same position if there is none nearby.</summary>
+        private Float2 FindOrigin(Float2 position)
+        {
+            var origin = position;
+            var closest = MarkerCell * 1.5f / _viewport.Zoom;
+            foreach (var pair in _markers)
+            {
+                if (pair.Value.LastSeen != _stamp - 1) continue;
+                var distance = Float2.Distance(pair.Value.Position, position);
+                if (distance >= closest) continue;
+                closest = distance;
+                origin = pair.Value.Position;
+            }
+            return origin;
+        }
+
+        // armies outside the screen would rebuild the canvas in every frame
+        private void PlaceToken(MarchTokenView token, Float2 position)
+        {
+            var view = _viewport.WorldToView(position);
+            var isVisible = Mathf.Abs(view.X) < _viewport.ViewSize.X / 2 + MarkerMargin && Mathf.Abs(view.Y) < _viewport.ViewSize.Y / 2 + MarkerMargin;
+            if (token.gameObject.activeSelf != isVisible) token.gameObject.SetActive(isVisible);
+            if (!isVisible) return;
+            token.SetTable(_table.Blend);
+            ((RectTransform)token.transform).anchoredPosition = ToContent(position) + token.Offset;
         }
 
         private void PlaceSelection()

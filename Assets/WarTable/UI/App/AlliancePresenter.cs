@@ -16,9 +16,11 @@ namespace WarTable.UI
         private readonly HudView _hud;
 
         private readonly Dictionary<long, RallyState> _seenRallies = new Dictionary<long, RallyState>();
+        private readonly Dictionary<int, int> _baseByMember = new Dictionary<int, int>();
         private readonly Action<VirtualRow> _tickCard;
 
         private long _lastReadId = -1;
+        private int _shownMessages;
         private double _now;
 
         public AlliancePresenter(GameClient client, AllianceRoster roster, ScreenStack screens, AllianceScreen screen, HudView hud)
@@ -30,7 +32,13 @@ namespace WarTable.UI
             _hud = hud;
 
             screens.Register(screen);
-            hud._allianceButton.onClick.AddListener(Open);
+            hud._allianceButton.onClick.AddListener(() => Open(screen.Tab));
+            hud._chatPreview._button.onClick.AddListener(() => Open(AllianceTab.Chat));
+            hud._commander._button.onClick.AddListener(() =>
+            {
+                Open(AllianceTab.Ranking);
+                screen._ranking.CenterOn(roster.PlayerIndex);
+            });
             screen.TabClicked += ShowTab;
             screen.TopClicked += screen._ranking.ScrollToStart;
             screen.FindMeClicked += () => screen._ranking.CenterOn(roster.PlayerIndex);
@@ -43,8 +51,12 @@ namespace WarTable.UI
             _tickCard = row => ((ChatRow)row)._card.Tick(_now);
 
             screen.SetOurRank(Loc.Format("alliance.rank", (roster.PlayerIndex + 1).ToString("N0"), roster.Count.ToString("N0")));
-            screen._ranking.Setup(roster.Count, (row, index) => ((RankRow)row).Set(index + 1, roster[index]));
-            screen._chat.Setup(client.Chat.Count, BindMessage, MeasureMessage, ListenToCard);
+            foreach (var node in client.Nodes)
+            {
+                if (node.Kind == NodeKind.Base && node.Resident.ClanId == Clans.Own) _baseByMember.Add(node.Resident.PlayerId, node.Id);
+            }
+            screen._ranking.Setup(roster.Count, BindMember, created: row => ((RankRow)row).MapClicked += ShowBase);
+            screen._chat.Setup(client.Chat.Count, BindMessage, MeasureMessage, ListenToRow);
             screen.SetFailedCount(0);
             screen.SetRally(null);
             screen.SetTab(AllianceTab.Ranking);
@@ -53,6 +65,7 @@ namespace WarTable.UI
 
         public event Action<Rally> RallyOpened;
         public event Action<Rally> RallyActionClicked;
+        public event Action<MapNode> BasePicked;
 
         private VirtualList VisibleList => _screen.Tab == AllianceTab.Ranking ? _screen._ranking : _screen._chat;
         private bool IsChatVisible => _screen.IsOpen && _screen.Tab == AllianceTab.Chat;
@@ -71,10 +84,10 @@ namespace WarTable.UI
             _screen.Tick();
         }
 
-        private void Open()
+        private void Open(AllianceTab tab)
         {
             _screens.Open(_screen);
-            ShowTab(_screen.Tab);
+            ShowTab(tab);
         }
 
         private void ShowTab(AllianceTab tab)
@@ -85,6 +98,17 @@ namespace WarTable.UI
             _screen._chat.Rebind(); // rows are not filled while the chat is hidden
             _screen._chat.ScrollToEnd();
             ShowUnread();
+        }
+
+        private void BindMember(VirtualRow row, int index)
+        {
+            var member = _roster[index];
+            ((RankRow)row).Set(index + 1, member, _baseByMember.ContainsKey(member.Id));
+        }
+
+        private void ShowBase(int memberId)
+        {
+            if (_baseByMember.TryGetValue(memberId, out var nodeId)) BasePicked?.Invoke(_client.Nodes[nodeId]);
         }
 
         private void BindMessage(VirtualRow row, int index)
@@ -107,9 +131,11 @@ namespace WarTable.UI
                 : ChatRow.HeightOf(_screen._ruler, message.Text, width);
         }
 
-        private void ListenToCard(VirtualRow row)
+        private void ListenToRow(VirtualRow row)
         {
-            var card = ((ChatRow)row)._card;
+            var chatRow = (ChatRow)row;
+            chatRow.AuthorClicked += ShowBase;
+            var card = chatRow._card;
             card.Opened += rally => RallyOpened?.Invoke(rally);
             card.ActionClicked += rally => RallyActionClicked?.Invoke(rally);
         }
@@ -168,7 +194,21 @@ namespace WarTable.UI
             // don't pull the player down if they scrolled up to read
             var follow = IsChatVisible && _screen._chat.IsAtEnd;
             _screen._chat.SetCount(_client.Chat.Count, IsChatVisible);
-            if (follow) _screen._chat.ScrollToEnd();
+            var hasNew = _client.Chat.Count > _shownMessages;
+            _shownMessages = _client.Chat.Count;
+            if (hasNew) ShowPreview(_client.Chat[_shownMessages - 1].Message);
+            if (!follow) return;
+            _screen._chat.ScrollToEnd();
+            if (hasNew && _screen._chat.Find(_shownMessages - 1) is ChatRow last) last.Appear();
+        }
+
+        private void ShowPreview(ChatMessage message)
+        {
+            var rally = message.RallyId != 0 ? _client.FindRally(message.RallyId) : null;
+            var text = rally != null ? Loc.Format("rally.title", Loc.NodeTitle(_client.Nodes[rally.TargetId])) : message.Text;
+            var isOurs = message.AuthorId == AllianceRoster.PlayerId;
+            _hud._chatPreview.Set(isOurs ? Loc.Get("alliance.you") : _roster.ById(message.AuthorId).Name,
+                isOurs ? _screen._theme.Player : _screen._theme.Accent, text);
         }
 
         private void OnChatFailed()

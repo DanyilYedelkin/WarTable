@@ -15,8 +15,7 @@ namespace WarTable.UI
     {
         [SerializeField] internal Button _rankingTab;
         [SerializeField] internal Button _chatTab;
-        [SerializeField] internal GameObject _rankingMark;
-        [SerializeField] internal GameObject _chatMark;
+        [SerializeField] internal TabMark _tabMark;
         [SerializeField] internal GameObject _rankingPanel;
         [SerializeField] internal GameObject _chatPanel;
 
@@ -70,8 +69,7 @@ namespace WarTable.UI
             Tab = tab;
             _rankingPanel.SetActive(tab == AllianceTab.Ranking);
             _chatPanel.SetActive(tab == AllianceTab.Chat);
-            _rankingMark.SetActive(tab == AllianceTab.Ranking);
-            _chatMark.SetActive(tab == AllianceTab.Chat);
+            _tabMark.Select((int)tab);
         }
 
         public void SetOurRank(string text) => _ourRank.text = text;

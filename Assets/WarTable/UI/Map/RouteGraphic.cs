@@ -5,40 +5,46 @@ using WarTable.Core;
 
 namespace WarTable.UI
 {
+    /// <summary>One quad per route. Route.shader draws and moves the arrows, so the mesh changes only with the marches and the zoom.</summary>
     [RequireComponent(typeof(CanvasRenderer))]
     public sealed class RouteGraphic : MaskableGraphic
     {
-        private const float DashLength = 22f;
-        private const float DashGap = 16f;
-        private const int MaxDashes = 160;
+        private const float Speed = 60f;
 
         private readonly struct Route
         {
             public readonly Vector2 From;
             public readonly Vector2 To;
             public readonly Color32 Color;
+            public readonly float Speed;
 
-            public Route(Vector2 from, Vector2 to, Color32 color)
+            public Route(Vector2 from, Vector2 to, Color32 color, float speed)
             {
                 From = from;
                 To = to;
                 Color = color;
+                Speed = speed;
             }
         }
 
-        [SerializeField] internal float _thickness = 7f;
+        [SerializeField] internal float _thickness = 18f;
 
         private readonly List<Route> _routes = new List<Route>();
 
-        public void SetRoutes(IReadOnlyList<March> marches, float zoom, UiTheme theme)
+        public void SetRoutes(IReadOnlyList<March> marches, IReadOnlyList<MapNode> nodes, float zoom, UiTheme theme)
         {
             _routes.Clear();
             for (var i = 0; i < marches.Count; i++)
             {
                 var march = marches[i];
-                var tint = theme.MarchColor(march.Phase);
-                if (march.Phase == MarchPhase.Pending) tint.a *= 0.45f;
-                _routes.Add(new Route(march.From.ToVector2() * zoom, march.To.ToVector2() * zoom, tint));
+                if (march.Phase == MarchPhase.Stationed) continue;
+                var isPending = march.Phase == MarchPhase.Pending;
+                var tint = theme.MarchColor(march);
+                if (isPending || march.Owner != NodeOwner.Player && !AttackRules.IsAttack(march, nodes)) tint.a *= 0.45f;
+                var from = march.From.ToVector2() * zoom;
+                var to = march.To.ToVector2() * zoom;
+                var speed = isPending || UiTween.IsMotionReduced ? 0 : Speed;
+                _routes.Add(march.Phase == MarchPhase.Returning ? new Route(to, from, tint, speed) : new Route(from, to, tint, speed));
             }
             SetVerticesDirty();
         }
@@ -55,23 +61,24 @@ namespace WarTable.UI
             var length = delta.magnitude;
             if (length < 1f) return;
 
-            var direction = delta / length;
-            var side = new Vector2(-direction.y, direction.x) * (_thickness * 0.5f);
-            var step = Mathf.Max(DashLength + DashGap, length / MaxDashes);
-            var dash = step * DashLength / (DashLength + DashGap);
+            var half = _thickness / 2;
+            var side = new Vector2(-delta.y, delta.x) * (half / length);
+            var index = vh.currentVertCount;
+            AddVertex(vh, route, route.From - side, 0, -half);
+            AddVertex(vh, route, route.From + side, 0, half);
+            AddVertex(vh, route, route.To + side, length, half);
+            AddVertex(vh, route, route.To - side, length, -half);
+            vh.AddTriangle(index, index + 1, index + 2);
+            vh.AddTriangle(index + 2, index + 3, index);
+        }
 
-            for (var at = 0f; at < length; at += step)
-            {
-                var a = route.From + direction * at;
-                var b = route.From + direction * Mathf.Min(at + dash, length);
-                var index = vh.currentVertCount;
-                vh.AddVert(a - side, route.Color, Vector2.zero);
-                vh.AddVert(a + side, route.Color, Vector2.zero);
-                vh.AddVert(b + side, route.Color, Vector2.zero);
-                vh.AddVert(b - side, route.Color, Vector2.zero);
-                vh.AddTriangle(index, index + 1, index + 2);
-                vh.AddTriangle(index + 2, index + 3, index);
-            }
+        private static void AddVertex(VertexHelper vh, in Route route, Vector2 position, float along, float across)
+        {
+            var vertex = UIVertex.simpleVert;
+            vertex.position = position;
+            vertex.color = route.Color;
+            vertex.uv0 = new Vector4(along, across, route.Speed, 0);
+            vh.AddVert(vertex);
         }
     }
 }

@@ -50,7 +50,7 @@ namespace WarTable.EditorTools
                 texts.Entries = LocTexts.English;
                 EditorUtility.SetDirty(texts);
 
-                var prefabs = new PrefabBuilder(new UiKit(art, theme), Generated + "/Prefabs", terrain, grid);
+                var prefabs = new PrefabBuilder(new UiKit(art, theme), Generated + "/Prefabs", terrain, grid, art.BuildTableMaterial(), art.BuildRouteMaterial());
                 BuildScene(scene, prefabs, theme, texts);
                 ConfigurePlayer();
                 AssetDatabase.SaveAssets();
@@ -66,6 +66,8 @@ namespace WarTable.EditorTools
         {
             var map = prefabs.Map();
             var hud = prefabs.Hud();
+            var menu = prefabs.PlaceMenu();
+            var order = prefabs.Order();
             var target = prefabs.Target();
             var dispatch = prefabs.Dispatch();
             var report = prefabs.Report();
@@ -102,6 +104,8 @@ namespace WarTable.EditorTools
             app._locTable = texts;
             app._mapView = Place(map, root.transform);
             app._hudView = Place(hud, root.transform);
+            app._placeMenu = Place(menu, root.transform);
+            app._orderCard = Place(order, root.transform);
             app._targetSheet = Place(target, root.transform);
             app._dispatchScreen = Place(dispatch, root.transform);
             app._reportScreen = Place(report, root.transform);
@@ -137,9 +141,18 @@ namespace WarTable.EditorTools
 
         private static void AssignIcons(UiTheme theme, ArtBuilder art)
         {
-            theme.NodeIcons = Icons(art, "farm", "wood", "stone", "gold", "camp", "stronghold");
+            theme.NodeIcons = Icons(art, "farm", "wood", "stone", "gold", "camp", "stronghold", "castle");
+            theme.NodePlates = Icons(art, "disc", "disc", "disc", "disc", "hex", "shield", "octagon");
+            theme.NodeRims = Icons(art, "ring", "ring", "ring", "ring", "hexline", "shieldline", "octagonline");
+            theme.RivalPlate = theme.RivalMarchPlate = art.Icon("spikes");
+            theme.RivalRim = art.Icon("spikesline");
+            theme.MarchPlate = art.Icon("disc");
+            theme.ClanEmblems = Icons(art, "sun", "wave", "flame", "fangs");
             theme.TroopIcons = Icons(art, "infantry", "archer", "cavalry", "siege");
             theme.ResourceIcons = Icons(art, "farm", "wood", "stone", "gold");
+            theme.Tower = art.Icon("tower");
+            theme.Fort = art.Icon("fort");
+            theme.Figure = art.Icon("figure");
             theme.RallyIcon = art.Icon("alliance");
             EditorUtility.SetDirty(theme);
         }

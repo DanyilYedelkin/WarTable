@@ -61,6 +61,9 @@ namespace WarTable.Core
         public static ResourceBundle operator +(ResourceBundle a, ResourceBundle b) =>
             new ResourceBundle(a.Food + b.Food, a.Wood + b.Wood, a.Stone + b.Stone, a.Gold + b.Gold);
 
+        public static ResourceBundle operator -(ResourceBundle a, ResourceBundle b) =>
+            new ResourceBundle(a.Food - b.Food, a.Wood - b.Wood, a.Stone - b.Stone, a.Gold - b.Gold);
+
         public bool Equals(ResourceBundle o) => Food == o.Food && Wood == o.Wood && Stone == o.Stone && Gold == o.Gold;
         public override bool Equals(object obj) => obj is ResourceBundle other && Equals(other);
         public override int GetHashCode() => (((Food * 397) ^ Wood) * 397 ^ Stone) * 397 ^ Gold;

@@ -25,6 +25,8 @@ MonoBehaviour:
     Text: Raider camp
   - Key: node.stronghold
     Text: Stronghold
+  - Key: node.base
+    Text: Your base
   - Key: node.title
     Text: '{0}, level {1}'
   - Key: troop.infantry
@@ -39,6 +41,8 @@ MonoBehaviour:
     Text: Under your control
   - Key: owner.ally
     Text: Held by the alliance
+  - Key: owner.clan
+    Text: '{0}, power {1}'
   - Key: owner.enemy
     Text: Hostile, {0} tiles away
   - Key: owner.neutral
@@ -47,16 +51,58 @@ MonoBehaviour:
     Text: Garrison
   - Key: target.loot
     Text: Loot
+  - Key: target.unprotected
+    Text: Can be taken, the rest is in the vault
+  - Key: target.guards
+    Text: Your troops here
   - Key: target.attack
     Text: Send army
+  - Key: target.raid
+    Text: Raid
+  - Key: target.reinforce
+    Text: Reinforce
+  - Key: target.recall
+    Text: Recall troops
+  - Key: target.shielded
+    Text: Under a shield
+  - Key: target.shield
+    Text: Shield
+  - Key: target.underattack
+    Text: Enemy power {0}, arrives in
   - Key: target.yours
     Text: Already yours
   - Key: target.allied
     Text: Held by the alliance
   - Key: target.notroops
     Text: No troops at home
+  - Key: menu.info
+    Text: Info
+  - Key: menu.pull
+    Text: Hold and pull to send an army
+  - Key: order.change
+    Text: Change
+  - Key: order.plan
+    Text: '{0}  {1}'
+  - Key: hud.base
+    Text: Base
+  - Key: hud.reports
+    Text: Reports
+  - Key: hud.clan
+    Text: Clan
+  - Key: hud.network
+    Text: Network
+  - Key: hud.power
+    Text: Power
   - Key: dispatch.title
     Text: 'Attack: {0}'
+  - Key: dispatch.raid
+    Text: 'Raid: {0}'
+  - Key: dispatch.reinforce
+    Text: 'Help: {0}'
+  - Key: dispatch.guard
+    Text: Will guard the base
+  - Key: dispatch.late
+    Text: Will arrive too late
   - Key: dispatch.recommend
     Text: Recommended
   - Key: dispatch.all
@@ -79,10 +125,24 @@ MonoBehaviour:
     Text: Waiting for the server
   - Key: march.sending
     Text: Sending...
+  - Key: march.stationed
+    Text: On guard
+  - Key: alert.title
+    Text: Attack on {0}
+  - Key: alert.arrives
+    Text: Arrives in
+  - Key: alert.helped
+    Text: You are helping,
   - Key: report.victory
     Text: Victory
   - Key: report.defeat
     Text: Defeat
+  - Key: report.held
+    Text: Base held
+  - Key: report.lost
+    Text: Base looted
+  - Key: report.attackers
+    Text: Attackers
   - Key: report.ours
     Text: Your army
   - Key: report.alliance
@@ -95,6 +155,10 @@ MonoBehaviour:
     Text: 'Your losses: {0} of {1}. Your loot'
   - Key: report.page
     Text: '{0} / {1}'
+  - Key: report.empty
+    Text: No battles yet
+  - Key: report.hint
+    Text: Send an army to a hostile camp
   - Key: report.show
     Text: Show on map
   - Key: alliance.ranking
@@ -154,23 +218,33 @@ MonoBehaviour:
   - Key: rally.cancelled
     Text: Cancelled by the leader
   - Key: rally.taken
-    Text: Target already taken
+    Text: Target is not available
   - Key: rally.over
     Text: This rally is over
+  - Key: toast.pull
+    Text: Hold your base and pull to send an army
   - Key: toast.rally
     Text: '{0} calls a rally: {1}'
   - Key: toast.rallycancelled
     Text: The rally was cancelled. Your troops are home
   - Key: toast.rallytaken
-    Text: '{0} was already taken. The rally is over'
+    Text: '{0} is not available any more. The rally is over'
+  - Key: toast.raid
+    Text: 'Raid successful: {0}'
+  - Key: toast.held
+    Text: 'You saved the base: {0}'
+  - Key: toast.lost
+    Text: 'The base was looted: {0}'
+  - Key: toast.shielded
+    Text: '{0} is under a shield. Your army returns'
+  - Key: toast.taken
+    Text: '{0} was already taken. Your army returns'
   - Key: toast.allyvictory
     Text: Victory! The alliance took {0}
   - Key: toast.victory
     Text: Victory! {0} is yours
   - Key: toast.defeat
     Text: Defeat at {0}
-  - Key: toast.noreports
-    Text: No battle reports yet
   - Key: toast.chatfailed
     Text: A chat message was not delivered
   - Key: error.empty
@@ -187,6 +261,10 @@ MonoBehaviour:
     Text: Too late, the rally is closed
   - Key: error.inprogress
     Text: Still sending the previous order
+  - Key: error.shielded
+    Text: This base is under a shield
+  - Key: error.recall
+    Text: This army is already on its way home
   - Key: net.offline
     Text: No connection
   - Key: net.syncing
@@ -199,6 +277,22 @@ MonoBehaviour:
     Text: Latency
   - Key: net.loss
     Text: Packet loss
+  - Key: net.performance
+    Text: Performance
+  - Key: net.largemap
+    Text: 5,000 points
+  - Key: net.restart
+    Text: Restarts the game
+  - Key: perf.fps
+    Text: FPS
+  - Key: perf.worst
+    Text: Worst, ms
+  - Key: perf.garbage
+    Text: GC, B
+  - Key: perf.setpass
+    Text: SetPass
+  - Key: perf.memory
+    Text: Memory, MB
   - Key: net.ms
     Text: '{0} ms'
   - Key: net.percent

@@ -11,7 +11,9 @@ namespace WarTable.Core
         InvalidTarget,
         TimedOut,
         TooLate,
-        InProgress
+        InProgress,
+        Shielded,
+        CannotRecall
     }
 
     public enum RequestKind
@@ -20,6 +22,7 @@ namespace WarTable.Core
         StartRally,
         JoinRally,
         LeaveRally,
+        Recall,
         Chat,
         Snapshot
     }
@@ -33,9 +36,10 @@ namespace WarTable.Core
         public readonly string Text;
         public readonly long RallyId;
         public readonly int GatherSeconds;
+        public readonly long MarchKey;
 
         private ClientRequest(RequestKind kind, long key = 0, int nodeId = 0, Army army = default, string text = null,
-            long rallyId = 0, int gatherSeconds = 0)
+            long rallyId = 0, int gatherSeconds = 0, long marchKey = 0)
         {
             Kind = kind;
             Key = key;
@@ -44,6 +48,7 @@ namespace WarTable.Core
             Text = text;
             RallyId = rallyId;
             GatherSeconds = gatherSeconds;
+            MarchKey = marchKey;
         }
 
         public static ClientRequest Dispatch(long key, int nodeId, Army army) =>
@@ -60,6 +65,9 @@ namespace WarTable.Core
         public static ClientRequest LeaveRally(long key, long rallyId) =>
             new ClientRequest(RequestKind.LeaveRally, key, rallyId: rallyId);
 
+        public static ClientRequest Recall(long key, long marchKey) =>
+            new ClientRequest(RequestKind.Recall, key, marchKey: marchKey);
+
         public static ClientRequest Chat(long key, string text) => new ClientRequest(RequestKind.Chat, key, text: text);
 
         public static ClientRequest Snapshot() => new ClientRequest(RequestKind.Snapshot);
@@ -72,14 +80,17 @@ namespace WarTable.Core
         public readonly March[] Marches;
         public readonly Rally[] Rallies;
         public readonly int MarchSlots;
+        /// <summary>Armies of other players.</summary>
+        public readonly March[] Traffic;
 
-        public PlayerState(Army army, ResourceBundle resources, March[] marches, Rally[] rallies, int marchSlots)
+        public PlayerState(Army army, ResourceBundle resources, March[] marches, Rally[] rallies, int marchSlots, March[] traffic)
         {
             Army = army;
             Resources = resources;
             Marches = marches;
             Rallies = rallies;
             MarchSlots = marchSlots;
+            Traffic = traffic;
         }
     }
 
@@ -90,7 +101,10 @@ namespace WarTable.Core
         OrderResult,
         BattleFinished,
         MarchReturned,
+        MarchArrived,
         RallyChanged,
+        /// <summary>Something that other players did.</summary>
+        WorldChanged,
         ChatPosted,
         Snapshot
     }
@@ -105,7 +119,7 @@ namespace WarTable.Core
         public long Key;
         public OrderError Error;
 
-        // BattleFinished
+        // BattleFinished, WorldChanged
         public MapNode Node;
         public BattleReport Report;
 

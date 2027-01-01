@@ -8,55 +8,94 @@ namespace WarTable.UI
 {
     public sealed class TargetSheet : UiScreen
     {
+        [SerializeField] internal Image _plate;
         [SerializeField] internal Image _rim;
         [SerializeField] internal Image _icon;
         [SerializeField] internal TMP_Text _title;
-        [SerializeField] internal TMP_Text _owner;
+        [SerializeField] internal TMP_Text _status;
         [SerializeField] internal StatCell[] _garrison;
-        [SerializeField] internal StatCell[] _loot;
-        [SerializeField] internal Button _attackButton;
-        [SerializeField] internal TMP_Text _attackLabel;
-        [SerializeField] internal Button _rallyButton;
-        [SerializeField] internal TMP_Text _rallyLabel;
+        [SerializeField] internal TMP_Text _secondCaption;
+        [SerializeField] internal StatCell[] _secondRow;
+        [SerializeField] internal Button _mainButton;
+        [SerializeField] internal TMP_Text _mainLabel;
+        [SerializeField] internal Button _secondButton;
+        [SerializeField] internal TMP_Text _secondLabel;
 
-        public event Action AttackClicked;
-        public event Action RallyClicked;
+        private readonly TextBuffer _text = new TextBuffer(64);
+        private string _statusPrefix;
+        private double _statusEndAt;
+        private long _shownSeconds;
+
+        public event Action MainClicked;
+        public event Action SecondClicked;
 
         protected override void Awake()
         {
             base.Awake();
-            _attackButton.onClick.AddListener(() => AttackClicked?.Invoke());
-            _rallyButton.onClick.AddListener(() => RallyClicked?.Invoke());
+            _mainButton.onClick.AddListener(() => MainClicked?.Invoke());
+            _secondButton.onClick.AddListener(() => SecondClicked?.Invoke());
         }
 
-        /// <param name="blocker">Reason why the army can't be sent, or null.</param>
-        public void SetNode(MapNode node, float distance, string blocker)
+        /// <param name="guards">The player's troops in the base of an ally. Other places show the loot instead.</param>
+        public void SetNode(MapNode node, Army guards)
         {
-            var color = _theme.OwnerColor(node.Owner);
-            _rim.color = color;
-            _icon.color = color;
+            _plate.sprite = _theme.PlateOf(node);
+            _rim.sprite = _theme.RimOf(node);
+            _rim.color = _theme.SideColor(node);
+            _icon.color = _theme.NodeColor(node);
             _icon.sprite = _theme.NodeIcons[(int)node.Kind];
             _title.text = Loc.NodeTitle(node);
-            _owner.color = color;
-            _owner.text = node.IsFriendly
-                ? Loc.Get(node.Owner == NodeOwner.Player ? "owner.player" : "owner.ally")
-                : Loc.Format(node.Owner == NodeOwner.Enemy ? "owner.enemy" : "owner.neutral", distance.ToString("0"));
+            SetTroops(_garrison, node.Garrison);
 
-            for (var i = 0; i < _garrison.Length; i++) _garrison[i].Set(_theme.TroopIcons[i], node.Garrison[(TroopType)i]);
-            for (var i = 0; i < _loot.Length; i++) _loot[i].Set(_theme.ResourceIcons[i], node.Loot[(ResourceType)i]);
-
-            _attackButton.interactable = blocker == null;
-            _attackLabel.text = blocker ?? Loc.Get("target.attack");
+            _secondCaption.text = Loc.Get(node.IsAllyBase ? "target.guards" : node.IsRivalBase ? "target.unprotected" : "target.loot");
+            if (node.IsAllyBase)
+            {
+                SetTroops(_secondRow, guards);
+                return;
+            }
+            var loot = BaseRules.Available(node);
+            for (var i = 0; i < _secondRow.Length; i++)
+                _secondRow[i].Set(_theme.ResourceIcons[i], _theme.ResourceColors[i], loot[(ResourceType)i]);
         }
 
-        /// <param name="label">Null hides the button and gives its place to the attack.</param>
-        public void SetRally(string label, bool isEnabled)
+        private void SetTroops(StatCell[] cells, Army army)
         {
-            _rallyButton.gameObject.SetActive(label != null);
-            ((RectTransform)_attackButton.transform).anchorMax = new Vector2(label != null ? 0.5f : 1, 1);
+            for (var i = 0; i < cells.Length; i++) cells[i].Set(_theme.TroopIcons[i], _theme.TextMuted, army[(TroopType)i]);
+        }
+
+        /// <param name="endAt">Adds a countdown to this moment if it is set.</param>
+        public void SetStatus(string text, Color color, double endAt = 0)
+        {
+            _status.color = color;
+            _status.text = text;
+            _statusPrefix = text;
+            _statusEndAt = endAt;
+            _shownSeconds = -1;
+        }
+
+        public void Tick(double now)
+        {
+            if (_statusEndAt <= 0) return;
+            var seconds = (long)Math.Ceiling(Math.Max(0, _statusEndAt - now));
+            if (seconds == _shownSeconds) return;
+            _shownSeconds = seconds;
+            _status.SetText(_text.Clear().Append(_statusPrefix).Append(' ').AppendDuration(seconds));
+        }
+
+        public void SetMain(string label, bool isEnabled)
+        {
+            _mainButton.interactable = isEnabled;
+            _mainLabel.text = label;
+        }
+
+        /// <param name="label">Null hides the button and gives its place to the main one.</param>
+        public void SetSecond(string label, bool isEnabled)
+        {
+            _secondButton.gameObject.SetActive(label != null);
+            ((RectTransform)_mainButton.transform).anchorMax = new Vector2(label != null ? 0.5f : 1, 1);
             if (label == null) return;
-            _rallyButton.interactable = isEnabled;
-            _rallyLabel.text = label;
+            _secondButton.interactable = isEnabled;
+            _secondLabel.text = label;
         }
     }
 }

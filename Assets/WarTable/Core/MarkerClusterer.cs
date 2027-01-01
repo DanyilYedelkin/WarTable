@@ -9,7 +9,7 @@ namespace WarTable.Core
         public long Key;
         public Float2 Position;
         public int Count;
-        /// <summary>For a cluster, its highest-level node.</summary>
+        /// <summary>For a cluster, its most important node: a base if there is one, then the highest level.</summary>
         public int NodeId;
 
         public bool IsCluster => Count > 1;
@@ -58,6 +58,12 @@ namespace WarTable.Core
             }
         }
 
+        private static bool IsMoreImportant(MapNode node, MapNode than)
+        {
+            var isBase = node.Kind == NodeKind.Base;
+            return isBase == (than.Kind == NodeKind.Base) ? node.Level > than.Level : isBase;
+        }
+
         private void Rebuild(IReadOnlyList<MapNode> nodes, int level)
         {
             _level = level;
@@ -92,7 +98,7 @@ namespace WarTable.Core
                 cluster.Position = Float2.Lerp(cluster.Position, node.Position, 1f / count); // running average
                 cluster.Count = count;
                 cluster.Key = ClusterFlag | cellKey;
-                if (node.Level > nodes[cluster.NodeId].Level) cluster.NodeId = node.Id;
+                if (IsMoreImportant(node, nodes[cluster.NodeId])) cluster.NodeId = node.Id;
                 _markers[index] = cluster;
             }
         }

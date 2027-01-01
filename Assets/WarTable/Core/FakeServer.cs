@@ -55,17 +55,22 @@ namespace WarTable.Core
         private long _sequence;
         private bool _connected = true;
 
+        /// <param name="activity">Null means that the other players do nothing and say nothing.</param>
         public FakeServer(WorldData world, Army army, ResourceBundle resources, NetworkConditions network, int seed = 1,
-            AllianceRoster roster = null, double memberRallyInterval = 0)
+            WorldActivity activity = null)
         {
-            var rallies = roster != null ? new RallyScript(roster, world.Size, memberRallyInterval, seed) : null;
-            _simulation = new GameSimulation(world, army, resources, seed, rallies);
+            var allies = Array.FindAll(world.Nodes, node => node.IsAllyBase);
+            var rallies = activity != null ? new RallyScript(allies, activity.RallyInterval, seed) : null;
+            var traffic = activity != null ? new Traffic(world, activity, seed) : null;
+            _simulation = new GameSimulation(world, army, resources, seed, rallies, traffic);
             _simulation.Changed += PostState;
             _simulation.RallyStarted += rally => PostChat(StoreChat(0, rally.LeaderId, string.Empty, rally.Id));
             _random = new Random(seed);
             Network = network;
-            if (roster == null) return;
-            _script = new ChatScript(roster);
+            if (activity == null) return;
+            _script = new ChatScript(allies);
+            _simulation.AllyAttacked += node => _script.OnAttack(node.Resident.PlayerId, _now);
+            _simulation.AllyAttackEnded += (node, result) => _script.OnAttackEnded(node.Resident.PlayerId, result, _now);
             _postReply = (author, text) => PostChat(StoreChat(0, author, text));
             _script.Open((author, text) => StoreChat(0, author, text));
         }

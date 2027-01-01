@@ -1,5 +1,7 @@
+using System;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using WarTable.Core;
 
 namespace WarTable.UI
@@ -12,7 +14,9 @@ namespace WarTable.UI
         internal const float TextBottom = 14;
         internal const float MinHeight = TextTop + 34 + TextBottom + Gap * 2;
 
+        // both sides together leave the same width for the text
         private const float Indent = 90;
+        private const float AvatarSpace = 74;
 
         [SerializeField] internal UiTheme _theme;
         [SerializeField] internal RectTransform _bubble;
@@ -20,6 +24,11 @@ namespace WarTable.UI
         [SerializeField] internal TMP_Text _status;
         [SerializeField] internal TMP_Text _text;
         [SerializeField] internal RallyCard _card;
+        [SerializeField] internal Image _avatar;
+        [SerializeField] internal TMP_Text _initial;
+        [SerializeField] internal Button _authorButton;
+
+        private readonly TextBuffer _buffer = new TextBuffer(2);
 
         public static float HeightOf(ChatRuler ruler, string text, float width) =>
             HeightWith(ruler.HeightOf(text, width - Indent - SidePadding * 2));
@@ -29,11 +38,27 @@ namespace WarTable.UI
 
         private static float HeightWith(float content) => TextTop + content + TextBottom + Gap * 2;
 
+        private int _authorId;
+
+        public event Action<int> AuthorClicked;
+
+        private void Awake() => _authorButton.onClick.AddListener(() => AuthorClicked?.Invoke(_authorId));
+
+        public void Appear() => UiTween.Scale(_bubble, 0.92f, 1, 0.25f, 0, Ease.Back);
+
         public void Set(in ChatEntry entry, string author)
         {
-            var isOurs = entry.Message.AuthorId == AllianceRoster.PlayerId;
-            _bubble.offsetMin = new Vector2(isOurs ? Indent : 0, _bubble.offsetMin.y);
-            _bubble.offsetMax = new Vector2(isOurs ? 0 : -Indent, _bubble.offsetMax.y);
+            _authorId = entry.Message.AuthorId;
+            var isOurs = _authorId == AllianceRoster.PlayerId;
+            _bubble.offsetMin = new Vector2(isOurs ? Indent : AvatarSpace, _bubble.offsetMin.y);
+            _bubble.offsetMax = new Vector2(isOurs ? 0 : AvatarSpace - Indent, _bubble.offsetMax.y);
+
+            _avatar.gameObject.SetActive(!isOurs);
+            if (!isOurs)
+            {
+                _avatar.color = UiTheme.AvatarColor(_authorId);
+                _initial.SetText(_buffer.Clear().Append(author[0]));
+            }
 
             _author.text = isOurs ? Loc.Get("alliance.you") : author;
             _author.color = isOurs ? _theme.Player : _theme.Accent;
